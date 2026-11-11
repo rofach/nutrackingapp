@@ -46,16 +46,15 @@ NutritionTrackingApp/
 6. **Result Pattern for Error Handling**: Use `Result<T>` and `Result` (`NutritionTrackingApp.Domain.Common`) across all Application services. Do NOT throw exceptions for domain/validation/not-found outcomes. Return `Result.Failure(Error.Validation(...))` or `Result.Failure(Error.NotFound(...))`. Use `result.ToActionResult()` in controllers for consistent HTTP status codes.
 7. **Positional Record DTOs**: Always define DTOs as immutable C# `record` types with primary constructor parameters (`public record SomeDto(string Name, double Value);`). Avoid mutable classes with `{ get; set; }` boilerplate for data transfer.
 8. **Feature-based Folder Organization**: Structure and sort files (DTOs, Services, Repositories) into subfolders by domain feature (e.g. `NutritionGoals/`, `Products/`, `FoodDiary/`, `WaterTracking/`, `WeightTracking/`) to keep the codebase organized and navigable as it grows.
+9. **FluentValidation for All Validations**: Always use **FluentValidation** (`AbstractValidator<TDto>`) for validating request DTOs — even for simple checks (e.g. required strings, non-negative numbers). Never write manual inline `if` checks in services or controllers. Validators reside alongside their DTOs in the feature folder. In services, validate via `IValidator<TDto>` and map failures into `Result.Failure(Error.Validation(error.PropertyName, error.ErrorMessage))`.
 
 ---
 
 ## 3. Spec-Driven Development (SDD) — Source of Truth
 
-- **Always check `specs/` first**: Before writing or modifying any feature code, inspect the corresponding file in `specs/`:
-  - [`specs/01-nutrition-goals-calculation.md`](./specs/01-nutrition-goals-calculation.md) — Mifflin-St Jeor formula & macro distribution.
-  - [`specs/02-products-catalog.md`](./specs/02-products-catalog.md) — Food catalog, search, and custom foods.
-  - [`specs/03-food-diary.md`](./specs/03-food-diary.md) — Daily meal diary, nutrient scaling, and summaries.
-  - [`specs/04-water-tracking.md`](./specs/04-water-tracking.md) — Water logging and hydration progress.
+- **Always check `specs/` first**: Before writing or modifying any feature code, inspect the corresponding feature spec in `specs/`:
+  - [`specs/README.md`](./specs/README.md) — SDD workflow and feature spec template.
+  - [`specs/01-products-catalog.md`](./specs/01-products-catalog.md) — Sample feature: Product catalog and search.
 - **Contract Adherence**: API routes, query parameters, HTTP status codes, and JSON schemas must strictly follow the specification files.
 - **Updating Specs**: If business logic or contracts change, update the corresponding file in `specs/`.
 

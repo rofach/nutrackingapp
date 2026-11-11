@@ -15,14 +15,14 @@ flowchart LR
     E --> F["Shipped & Maintained"]
 ```
 
-1. **Draft Spec**: Create a new `.md` specification file in `specs/` using the standard template.
-2. **Review & Alignment**: Ensure requirements, formulas, edge cases, and UI expectations are defined and unambiguous.
+1. **Draft Spec**: Create a new `.md` specification file in `specs/` using the standard template below.
+2. **Review & Alignment**: Team reviews requirements, rules, formulas, and UI expectations.
 3. **Contract Definition**: Define exact endpoints, HTTP methods, status codes, and request/response JSON schemas.
 4. **Implementation**:
    - Backend: Domain entities -> Application services -> API controllers.
    - Frontend: Angular interfaces, services, and components.
-5. **Acceptance Verification**: Verify against the Acceptance Criteria (Unit / Integration tests).
-6. **Maintenance**: If requirements change, update the `.md` spec in the same commit/pull request as the code change.
+5. **Acceptance Verification**: Verify against Acceptance Criteria via unit/integration tests.
+6. **Maintenance**: Keep spec and code in sync in the same pull request.
 
 ---
 
@@ -30,11 +30,8 @@ flowchart LR
 
 ```text
 specs/
-├── README.md                               # Guidelines and conventions (this file)
-├── 01-nutrition-goals-calculation.md       # BMR/TDEE & Macro target calculation
-├── 02-products-catalog.md                  # Food items catalog, search, and custom foods
-├── 03-food-diary.md                        # Meal logging and daily summaries
-└── 04-water-tracking.md                    # Hydration logging and daily goals
+├── README.md                      # Guidelines and conventions (this file)
+└── 01-products-catalog.md         # Sample feature spec: Products Catalog
 ```
 
 ---
@@ -77,4 +74,3 @@ When introducing a new feature, follow this structure:
 1. **Do not deviate from the contract**: Endpoint paths, property names (camelCase in JSON), and data types must match the specification.
 2. **Update spec on change**: Never change business logic or API contracts without updating the corresponding spec file.
 3. **Keep specs concise and actionable**: Avoid ambiguous prose; use concrete examples, tables, and acceptance criteria.
-

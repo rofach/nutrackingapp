@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NutritionTrackingApp.Api/NutritionTrackingApp.Api.csproj" />
+    <Project Path="src/NutritionTrackingApp.Application/NutritionTrackingApp.Application.csproj" />
+    <Project Path="src/NutritionTrackingApp.Domain/NutritionTrackingApp.Domain.csproj" />
+    <Project Path="src/NutritionTrackingApp.Infrastructure/NutritionTrackingApp.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NutritionTrackingApp.Tests/NutritionTrackingApp.Tests.csproj" />
+  </Folder>
+</Solution>

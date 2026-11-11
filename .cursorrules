@@ -5,6 +5,7 @@
 # - Spec-Driven Development: read `specs/` before implementing any feature.
 # - Clean / Thin Controllers: no business logic in controllers, delegate to services.
 # - Use Result Pattern (Result<T>, Error) for error handling instead of throwing exceptions.
+# - Always use FluentValidation (AbstractValidator<TDto>) for all request DTO validations.
 # - DTOs must always be C# positional records (public record MyDto(...);).
 # - Sort and group files by feature/domain folders to prevent clutter.
 # - DO NOT write XML doc comments (/// <summary>) unless explicitly asked.

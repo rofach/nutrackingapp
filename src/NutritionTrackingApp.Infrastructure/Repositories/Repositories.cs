@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using NutritionTrackingApp.Domain.Entities;
+using NutritionTrackingApp.Domain.Interfaces;
+using NutritionTrackingApp.Infrastructure.Data;
+
+namespace NutritionTrackingApp.Infrastructure.Repositories;
+
+public class ProductRepository : IProductRepository
+{
+    private readonly NutritionDbContext _context;
+
+    public ProductRepository(NutritionDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _context.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Product>> GetAllAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
+    {
+        var query = _context.Products.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim().ToLower();
+            query = query.Where(p => p.Name.ToLower().Contains(term));
+        }
+
+        return await query.OrderBy(p => p.Name).ToListAsync(cancellationToken);
+    }
+
+    public async Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default)
+    {
+        await _context.Products.AddAsync(product, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+        return product;
+    }
+
+    public async Task DeleteAsync(Product product, CancellationToken cancellationToken = default)
+    {
+        _context.Products.Remove(product);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+}
