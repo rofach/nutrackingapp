@@ -1,0 +1,12 @@
+# See AGENTS.md for full project context, architecture constraints, and rules.
+# Key points:
+# - .NET 10 ASP.NET Core Web API with Controllers (not Minimal APIs).
+# - Clean / Onion architecture WITHOUT CQRS and WITHOUT MediatR/UseCases boilerplate.
+# - Spec-Driven Development: read `specs/` before implementing any feature.
+# - Clean / Thin Controllers: no business logic in controllers, delegate to services.
+# - Use Result Pattern (Result<T>, Error) for error handling instead of throwing exceptions.
+# - DTOs must always be C# positional records (public record MyDto(...);).
+# - Sort and group files by feature/domain folders to prevent clutter.
+# - DO NOT write XML doc comments (/// <summary>) unless explicitly asked.
+# - Commits must strictly follow `docs/git-commit-rules.md` (e.g. `feat: description`).
+

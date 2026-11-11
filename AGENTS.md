@@ -1,0 +1,91 @@
+# AI Assistant Instructions & Project Context
+
+> **Target Audience**: AI coding assistants (Antigravity, Cursor, Copilot, Claude Code, etc.) working on this repository.
+
+---
+
+## 1. Project Overview & Tech Stack
+
+- **Project Name**: `NutritionTrackingApp`
+- **Domain**: Nutrition and fitness tracking application (food diary, water intake, weight progress, calorie/macro calculation).
+- **Backend**: **.NET 10** (`C# 14`), **ASP.NET Core Web API** using **Controllers** (not Minimal APIs).
+- **ORM / Database**: Entity Framework Core with In-Memory provider for development (easily configurable for PostgreSQL / SQL Server).
+- **API Documentation**: Scalar UI (`/scalar/v1`) via built-in `Microsoft.AspNetCore.OpenApi`.
+- **Frontend**: **Angular** (runs on `http://localhost:4200` with pre-configured CORS).
+- **Unit Testing**: xUnit (`tests/NutritionTrackingApp.Tests`).
+
+---
+
+## 2. Architecture: Clean / Onion Architecture
+
+The solution follows a strict Onion / Clean Architecture pattern:
+
+```text
+NutritionTrackingApp/
+├── specs/                                # Functional feature specs (SDD)
+├── docs/                                 # Engineering standards & commit rules
+├── src/
+│   ├── NutritionTrackingApp.Domain/      # Innermost layer: Entities, Enums, Interfaces
+│   ├── NutritionTrackingApp.Application/ # Business logic: Services, DTOs, Calculations
+│   ├── NutritionTrackingApp.Infrastructure/ # Persistence: EF Core DbContext, Repositories
+│   └── NutritionTrackingApp.Api/         # Entry point: Controllers, DI, Middleware
+└── tests/
+    └── NutritionTrackingApp.Tests/       # Unit tests (xUnit)
+```
+
+### Architectural Constraints (IMPORTANT):
+1. **NO CQRS / NO MediatR**: Do NOT introduce MediatR, CQRS handlers, or bloated UseCases abstractions. Use clean service interfaces and implementations in `NutritionTrackingApp.Application.Services`.
+2. **Layer Dependencies**:
+   - `Domain`: Has zero dependencies on other projects or EF Core.
+   - `Application`: References only `Domain`.
+   - `Infrastructure`: References `Application` and `Domain`.
+   - `Api`: References `Application` and `Infrastructure` (for DI composition root).
+3. **Enum Serialization**: All Enums are serialized as strings in JSON (`JsonStringEnumConverter`) for clean Angular integration.
+4. **NO XML Documentation Comments**: Do NOT write XML documentation comments (`/// <summary>...`) on methods, classes, or endpoints unless explicitly requested. Write clean, self-documenting code without boilerplate comments.
+5. **Clean / Thin Controllers**: Controllers must contain zero business logic or validation rules. They strictly receive HTTP requests, delegate immediately to Application services, and return the mapped result.
+6. **Result Pattern for Error Handling**: Use `Result<T>` and `Result` (`NutritionTrackingApp.Domain.Common`) across all Application services. Do NOT throw exceptions for domain/validation/not-found outcomes. Return `Result.Failure(Error.Validation(...))` or `Result.Failure(Error.NotFound(...))`. Use `result.ToActionResult()` in controllers for consistent HTTP status codes.
+7. **Positional Record DTOs**: Always define DTOs as immutable C# `record` types with primary constructor parameters (`public record SomeDto(string Name, double Value);`). Avoid mutable classes with `{ get; set; }` boilerplate for data transfer.
+8. **Feature-based Folder Organization**: Structure and sort files (DTOs, Services, Repositories) into subfolders by domain feature (e.g. `NutritionGoals/`, `Products/`, `FoodDiary/`, `WaterTracking/`, `WeightTracking/`) to keep the codebase organized and navigable as it grows.
+
+---
+
+## 3. Spec-Driven Development (SDD) — Source of Truth
+
+- **Always check `specs/` first**: Before writing or modifying any feature code, inspect the corresponding file in `specs/`:
+  - [`specs/01-nutrition-goals-calculation.md`](./specs/01-nutrition-goals-calculation.md) — Mifflin-St Jeor formula & macro distribution.
+  - [`specs/02-products-catalog.md`](./specs/02-products-catalog.md) — Food catalog, search, and custom foods.
+  - [`specs/03-food-diary.md`](./specs/03-food-diary.md) — Daily meal diary, nutrient scaling, and summaries.
+  - [`specs/04-water-tracking.md`](./specs/04-water-tracking.md) — Water logging and hydration progress.
+- **Contract Adherence**: API routes, query parameters, HTTP status codes, and JSON schemas must strictly follow the specification files.
+- **Updating Specs**: If business logic or contracts change, update the corresponding file in `specs/`.
+
+---
+
+## 4. Git Commit Standards
+
+All commits must follow **Conventional Commits** as detailed in [`docs/git-commit-rules.md`](./docs/git-commit-rules.md):
+- **Format**: `<type>: <short description>`
+- **Style**: Imperative mood, lowercase, no trailing period, under 72 chars.
+- **Examples**:
+  - `feat: add water tracking endpoint`
+  - `fix: correct bmr multiplier for female`
+  - `docs: update food diary contract spec`
+  - `test: add unit test for macro scaling`
+
+---
+
+## 5. Build & Test Commands
+
+Always verify that the solution builds with zero errors and all tests pass before completing tasks:
+
+```powershell
+# Build solution
+dotnet build NutritionTrackingApp.sln
+
+# Run all unit tests
+dotnet test NutritionTrackingApp.sln
+
+# Run API locally
+dotnet run --project src/NutritionTrackingApp.Api
+```
+
