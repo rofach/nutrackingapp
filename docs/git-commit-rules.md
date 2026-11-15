@@ -3,10 +3,10 @@
 This project follows the **Conventional Commits** standard in a concise format:
 
 ```text
-<type>: <short description>
+<type>: <short description> (NUT-X)
 ```
 
-Keep descriptions short, imperative, lowercase, and without a trailing period.
+Keep descriptions short, imperative, lowercase, and without a trailing period. Include the uppercase Jira issue key (e.g., `(NUT-4)`) when working on a tracked story or task.
 
 ---
 
@@ -49,20 +49,41 @@ Keep descriptions short, imperative, lowercase, and without a trailing period.
 
 ---
 
-## 3. Quick Reference Examples
+## 3. Jira Keys, Branches, and Pull Requests
+
+1. **Jira Key in Commits**:
+   - Append the uppercase Jira key in parentheses at the end of the subject line: `<type>: <short description> (NUT-X)` (or `<type>(scope): <short description> (NUT-X)`).
+   - Always keep the key uppercase with a hyphen (`NUT-4`, not `nut-4`) so GitHub/Jira links it automatically, and keep the full header under **72 characters**.
+   - For **TDD cycles**, create separate commits per stage:
+     - Red: `test: add failing boundary tests for calorie limit (NUT-4)`
+     - Green: `feat: implement calorie limit monitor (NUT-4)` (or `fix: reject non-positive daily limit (NUT-4)`)
+     - Refactor: `refactor: extract warning threshold constant (NUT-4)`
+
+2. **Branch Naming**:
+   - Format: `<type>/<JIRA-KEY>-short-description`
+   - Examples: `feat/NUT-4-calorie-limit`, `test/NUT-1-goal-tests`, `docs/NUT-2-test-cases`
+
+3. **Pull Requests**:
+   - **PR Title**: Use the same `<type>: <short description> (NUT-X)` format as commit messages so Jira links the PR automatically.
+   - **PR Description**: Briefly state the Jira key (`NUT-X`), covered test cases (`TC-xx`) or changes made, and test results (`dotnet test`; for TDD stories, include Red/Green run outputs).
+   - **Merge Strategy for TDD**: Use **Create a merge commit** (or **Rebase and merge**) instead of **Squash and merge**, so the `test:` → `feat:`/`fix:` → `refactor:` commit history stays intact in `main`.
+
+---
+
+## 4. Quick Reference Examples
 
 ```bash
 # New feature
-git commit -m "feat: add mifflin-st jeor calorie calculation"
+git commit -m "feat: add mifflin-st jeor calorie calculation (NUT-1)"
 
 # Bug fix
-git commit -m "fix: prevent division by zero in water progress"
+git commit -m "fix: prevent division by zero in water progress (NUT-3)"
 
 # Documentation / Specs
-git commit -m "docs: add commit conventions guide"
+git commit -m "docs: add jira and pr conventions to commit rules"
 
 # Tests
-git commit -m "test: add unit tests for product service"
+git commit -m "test: add unit tests for product service (NUT-2)"
 
 # Configuration / Packages
 git commit -m "chore: configure cors for angular client"
