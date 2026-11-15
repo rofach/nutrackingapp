@@ -55,21 +55,22 @@ NutritionTrackingApp/
 - **Always check `specs/` first**: Before writing or modifying any feature code, inspect the corresponding feature spec in `specs/`:
   - [`specs/README.md`](./specs/README.md) — SDD workflow and feature spec template.
   - [`specs/01-products-catalog.md`](./specs/01-products-catalog.md) — Sample feature: Product catalog and search.
+- **Create Spec When Missing (`Spec First`)**: If no spec exists in `specs/` for a requested feature, create `specs/XX-feature-name.md` following the template in [`specs/README.md`](./specs/README.md) **before or alongside** implementing any feature code. Never implement a new feature without a corresponding spec file.
 - **Contract Adherence**: API routes, query parameters, HTTP status codes, and JSON schemas must strictly follow the specification files.
-- **Updating Specs**: If business logic or contracts change, update the corresponding file in `specs/`.
+- **Updating Specs & Test Cases**: If business logic or contracts change, update the corresponding file in `specs/` (and keep [`docs/test-cases.md`](./docs/test-cases.md) aligned when applicable).
 
 ---
 
 ## 4. Git Commit Standards
 
-All commits must follow **Conventional Commits** as detailed in [`docs/git-commit-rules.md`](./docs/git-commit-rules.md):
-- **Format**: `<type>: <short description>`
-- **Style**: Imperative mood, lowercase, no trailing period, under 72 chars.
+All commits, branches, and PR titles must follow **Conventional Commits** + Jira traceability as detailed in [`docs/git-commit-rules.md`](./docs/git-commit-rules.md):
+- **Format**: `<type>: <short description> (NUT-X)` (include uppercase Jira key when tied to a story/task).
+- **Style**: Imperative mood, lowercase description, no trailing period, under 72 chars.
 - **Examples**:
-  - `feat: add water tracking endpoint`
-  - `fix: correct bmr multiplier for female`
-  - `docs: update food diary contract spec`
-  - `test: add unit test for macro scaling`
+  - `feat: add water tracking endpoint (NUT-5)`
+  - `fix: correct bmr multiplier for female (NUT-1)`
+  - `docs: update food diary contract spec (NUT-3)`
+  - `test: add unit test for macro scaling (NUT-3)`
 
 ---
 
