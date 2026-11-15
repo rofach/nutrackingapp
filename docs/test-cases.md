@@ -1,7 +1,5 @@
 # Тест-кейси та аналіз граничних значень (NutritionTrackingApp)
 
-Документ підготовлено в межах проєкту **NutritionTrackingApp** відповідно до архітектури Clean/Onion (`.NET 10`, `FluentValidation`, `Result Pattern`) та вимог лабораторної роботи з автоматизованого тестування (Завдання 1).
-
 ## Огляд охоплених історій Jira
 
 | Ключ | Назва історії | Стек / Шар | Особливість у лабі |
@@ -53,8 +51,6 @@
 ---
 
 ## 2. Таблиця тест-кейсів
-
-> Примітка: тест-кейси для **NUT-2** узгоджені з фактичною реалізацією [`CreateProductDtoValidator.cs`](../src/NutritionTrackingApp.Application/DTOs/Products/CreateProductDtoValidator.cs) та [`ProductService.cs`](../src/NutritionTrackingApp.Application/Services/Products/ProductService.cs), де при помилці валідації повертається `Error.Validation(firstError.PropertyName, firstError.ErrorMessage)` (`400 Bad Request`), а при відсутності продукту — `Error.NotFound("ProductNotFound", ...)` (`404 Not Found`).
 
 | ID | Історія Jira | Передумова / Вхідні дані | Дія | Очікуваний результат | Тип |
 | :--- | :--- | :--- | :--- | :--- | :--- |
