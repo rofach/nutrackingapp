@@ -26,10 +26,10 @@ public class ProductsController : ControllerBase
         return result.ToActionResult();
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ProductDto>> GetProductById(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<ProductDto>> GetProductById(string id, CancellationToken cancellationToken)
     {
         var result = await _productService.GetProductByIdAsync(id, cancellationToken);
         return result.ToActionResult();

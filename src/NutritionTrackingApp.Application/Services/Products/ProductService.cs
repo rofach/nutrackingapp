@@ -10,6 +10,7 @@ public interface IProductService
 {
     Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(string? searchTerm = null, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Result<ProductDto>> GetProductByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> CreateProductAsync(CreateProductDto dto, CancellationToken cancellationToken = default);
 }
 
@@ -42,8 +43,19 @@ public class ProductService : IProductService
         return Result.Success(MapToDto(product));
     }
 
+    public async Task<Result<ProductDto>> GetProductByIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(id) || !Guid.TryParse(id, out var guid))
+            return Result.Failure<ProductDto>(Error.NotFound("ProductNotFound", $"Product with ID '{id}' was not found."));
+
+        return await GetProductByIdAsync(guid, cancellationToken);
+    }
+
     public async Task<Result<ProductDto>> CreateProductAsync(CreateProductDto dto, CancellationToken cancellationToken = default)
     {
+        if (dto is null)
+            return Result.Failure<ProductDto>(Error.Validation("Body", "Request body cannot be null."));
+
         var validationResult = await _validator.ValidateAsync(dto, cancellationToken);
         if (!validationResult.IsValid)
         {
