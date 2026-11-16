@@ -19,8 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\NutritionTrackingApp.Api\NutritionTrackingApp.Api.csproj" />
     <ProjectReference Include="..\..\src\NutritionTrackingApp.Application\NutritionTrackingApp.Application.csproj" />
     <ProjectReference Include="..\..\src\NutritionTrackingApp.Domain\NutritionTrackingApp.Domain.csproj" />
+    <ProjectReference Include="..\..\src\NutritionTrackingApp.Infrastructure\NutritionTrackingApp.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
