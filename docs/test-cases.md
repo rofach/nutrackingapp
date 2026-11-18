@@ -5,7 +5,7 @@
 | Ключ | Назва історії | Стек / Шар | Особливість у лабі |
 | :--- | :--- | :--- | :--- |
 | **NUT-1** | `[API] Розрахунок добової норми калорій та БЖВ за формулою Міффліна-Сан Жеора` | Backend (`Application`, `Api`) | Параметризовані тести (`[Theory]` / `[InlineData]`), валідація |
-| **NUT-2** | `[API] Каталог продуктів: валідація, пошук та отримання за ID` | Backend (`Application`, `Infrastructure`, `Api`) | **Уже частково реалізовано** (`ProductService`, `CreateProductDtoValidator`), моки + інтеграційні тести |
+| **NTA-57** | `[API] Каталог продуктів: валідація, пошук та отримання за ID` | Backend (`Application`, `Infrastructure`, `Api`) | **Реалізовано** (`ProductService`, `CreateProductDtoValidator`), unit-тести з моками (`Moq`) |
 | **NUT-3** | `[API] Логування прийомів їжі у щоденник харчування` | Backend (`Application`, `Infrastructure`, `Api`) | Масштабування БЖВ, перевірка викликів репозиторію (`Moq`), інтеграційний сценарій БД |
 | **NUT-4** | `[API] Контроль перевищення добового ліміту калорій` | Backend (`Application`, `Api`) | **Історія для TDD** (Red → Green → Refactor) |
 | **NUT-5** | `[Front] Відображення каталогу продуктів із живим пошуком` | Frontend (`Angular`) | Стани UI (пошук, порожній стан, помилка API) |
@@ -57,12 +57,12 @@
 | **TC-03** | NUT-1 | Параметри користувача, що дають `TDEE = 1400`, `Goal = WeightLoss` (`TDEE - 500 = 900 < 1200`) | Викликати сервіс розрахунку добової норми | Застосовується безпечний мінімум: `TargetCalories = 1200` (а не `900`) | Граничний |
 | **TC-04** | NUT-1 | Валідні дані, `Age = 10` (нижня межа) та окремо `Age = 120` (верхня межа) | Викликати `POST /api/v1/nutrition-goals/calculate` для обох меж | `200 OK` для `Age = 10` та `Age = 120`, розрахунок виконується без помилок | Граничний |
 | **TC-05** | NUT-1 | Невалідні параметри: `Age = 9` або `Age = 121` або `WeightKg = 0` або `HeightCm = 49` | Викликати `POST /api/v1/nutrition-goals/calculate` | `400 Bad Request`; `Result.IsFailure == true`, тип помилки `ErrorType.Validation` | Негативний |
-| **TC-06** | NUT-2 | У БД є продукти `"Куряче філе"` та `"Гречка"` | Викликати `GET /api/v1/products?searchTerm=кур` | `200 OK`; у списку повертається `"Куряче філе"` (регістронезалежний пошук за підрядком) | Позитивний |
-| **TC-07** | NUT-2 | Валідний `CreateProductDto`: `Name = "Сир кисломолочний 5%"`, `Calories = 121`, `ProteinGrams = 17`, `FatGrams = 5`, `CarbsGrams = 1.8` | Викликати `POST /api/v1/products` | `201 Created`; продукт збережено з новим `Id`, викликано `AddAsync` один раз | Позитивний |
-| **TC-08** | NUT-2 | Гранична назва: `Name` довжиною рівно `200` символів, макроси `>= 0` (наприклад, `0`) | Викликати `POST /api/v1/products` | `201 Created`; валідація проходить успішно для `Length == 200` та `0` значень нутрієнтів | Граничний |
-| **TC-09** | NUT-2 | Порожня або надто довга назва: `Name = ""` (або `201` символ) | Викликати `POST /api/v1/products` | `400 Bad Request`; `code = "Name"`, повідомлення `"Product name is required."` або `"Product name cannot exceed 200 characters."` | Негативний |
-| **TC-10** | NUT-2 | Від'ємні калорії або нутрієнти: `Calories = -10` (або `ProteinGrams = -1` / `FatGrams = -1` / `CarbsGrams = -1`) | Викликати `POST /api/v1/products` | `400 Bad Request`; `code = "Calories"` (`"Calories cannot be negative."`) або відповідна властивість макросу | Негативний |
-| **TC-11** | NUT-2 | У БД відсутній продукт із переданим `Guid` | Викликати `GET /api/v1/products/{unknownId}` | `404 Not Found`; `code = "ProductNotFound"` | Негативний |
+| **TC-06** | NTA-57 | У БД є продукти `"Куряче філе"` та `"Гречка"` | Викликати `GET /api/v1/products?searchTerm=кур` | `200 OK`; у списку повертається `"Куряче філе"` (регістронезалежний пошук за підрядком) | Позитивний |
+| **TC-07** | NTA-57 | Валідний `CreateProductDto`: `Name = "Сир кисломолочний 5%"`, `Calories = 121`, `ProteinGrams = 17`, `FatGrams = 5`, `CarbsGrams = 1.8` | Викликати `POST /api/v1/products` | `201 Created`; продукт збережено з новим `Id`, викликано `AddAsync` один раз | Позитивний |
+| **TC-08** | NTA-57 | Гранична назва: `Name` довжиною рівно `200` символів, макроси `>= 0` (наприклад, `0`) | Викликати `POST /api/v1/products` | `201 Created`; валідація проходить успішно для `Length == 200` та `0` значень нутрієнтів | Граничний |
+| **TC-09** | NTA-57 | Порожня або надто довга назва: `Name = ""` (або `201` символ) | Викликати `POST /api/v1/products` | `400 Bad Request`; `code = "Name"`, повідомлення `"Product name is required."` або `"Product name cannot exceed 200 characters."` | Негативний |
+| **TC-10** | NTA-57 | Від'ємні калорії або нутрієнти: `Calories = -10` (або `ProteinGrams = -1` / `FatGrams = -1` / `CarbsGrams = -1`) | Викликати `POST /api/v1/products` | `400 Bad Request`; `code = "Calories"` (`"Calories cannot be negative."`) або відповідна властивість макросу | Негативний |
+| **TC-11** | NTA-57 | У БД відсутній продукт із переданим `Guid` | Викликати `GET /api/v1/products/{unknownId}` | `404 Not Found`; `code = "ProductNotFound"` | Негативний |
 | **TC-12** | NUT-3 | Продукт у БД (`165 ккал`, `31 г білка`, `3.6 г жиру`, `0 г вуглеводів` на `100 г`), порція `GramsConsumed = 200` | Викликати `POST /api/v1/food-diary/entries` | `201 Created`; розраховано `Calories = 330`, `Protein = 62`, `Fat = 7.2`, `Carbs = 0`; у моку `AddAsync` викликано `Times.Once` | Позитивний |
 | **TC-13** | NUT-3 | Граничні валідні порції: `GramsConsumed = 0.1` та `GramsConsumed = 5000.0` | Викликати `POST /api/v1/food-diary/entries` | `201 Created`; макроси масштабуються пропорційно без переповнення або втрати точності | Граничний |
 | **TC-14** | NUT-3 | Невалідна маса порції (`GramsConsumed = 0`, `-50` або `5000.1`) або неіснуючий `ProductId` | Викликати `POST /api/v1/food-diary/entries` | `400 Bad Request` для невалідної маси або `404 Not Found` для відсутнього продукту; запис у БД не створюється | Негативний |
@@ -80,7 +80,7 @@
 | Історія Jira | Тест-кейси | Заплановані тестові файли (`tests/NutritionTrackingApp.Tests/`) | Тип тестів | Статус реалізації |
 | :--- | :--- | :--- | :--- | :--- |
 | **NUT-1** | `TC-01` – `TC-05` | `NutritionGoals/NutritionGoalServiceTests.cs`, `NutritionGoals/CalculateGoalDtoValidatorTests.cs` | Unit + Parametrized (`[Theory]`) | Заплановано |
-| **NUT-2** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerIntegrationTests.cs` | Unit (`Moq`) + Integration | Частково (Unit існує) |
+| **NTA-57** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести — окрема історія) |
 | **NUT-3** | `TC-12` – `TC-15` | `FoodDiary/FoodDiaryServiceTests.cs`, `FoodDiary/FoodDiaryIntegrationTests.cs` | Unit (`Moq`) + Integration (InMemory) | Заплановано |
 | **NUT-4** | `TC-16` – `TC-19` | `NutritionGoals/CalorieLimitMonitorTests.cs` | TDD (Unit + Boundary) | Заплановано (TDD) |
 | **NUT-5** | `TC-20` | `*.spec.ts` (Angular Jasmine/Karma або Jest) | Frontend Component Test | Заплановано |
