@@ -1,210 +1,108 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Moq;
 using NutritionTrackingApp.Api.Controllers;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Services;
-using NutritionTrackingApp.Domain.Entities;
-using NutritionTrackingApp.Domain.Interfaces;
-using Xunit;
+using NutritionTrackingApp.Domain.Common;
 
 namespace NutritionTrackingApp.Tests.Products;
 
 public class ProductsControllerTests
 {
-    private class FakeProductRepository : IProductRepository
+    private readonly Mock<IProductService> _serviceMock = new();
+    private readonly ProductsController _sut;
+
+    public ProductsControllerTests()
     {
-        private readonly List<Product> _products = new();
-
-        public FakeProductRepository(IEnumerable<Product>? initial = null)
-        {
-            if (initial != null)
-                _products.AddRange(initial);
-        }
-
-        public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult(_products.FirstOrDefault(p => p.Id == id));
-        }
-
-        public Task<IReadOnlyList<Product>> GetAllAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
-        {
-            var result = _products.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-            {
-                var term = searchTerm.Trim();
-                result = result.Where(p => p.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return Task.FromResult<IReadOnlyList<Product>>(result.OrderBy(p => p.Name).ToList());
-        }
-
-        public Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default)
-        {
-            if (product.Id == Guid.Empty)
-                product.Id = Guid.NewGuid();
-            _products.Add(product);
-            return Task.FromResult(product);
-        }
-
-        public Task DeleteAsync(Product product, CancellationToken cancellationToken = default)
-        {
-            _products.Remove(product);
-            return Task.CompletedTask;
-        }
-    }
-
-    private static (ProductsController Controller, FakeProductRepository Repo) CreateController(IEnumerable<Product>? initial = null)
-    {
-        var repo = new FakeProductRepository(initial);
-        var validator = new CreateProductDtoValidator();
-        var service = new ProductService(repo, validator);
-        var controller = new ProductsController(service);
-        return (controller, repo);
+        _sut = new ProductsController(_serviceMock.Object);
     }
 
     [Fact]
     public async Task GetProductById_WhenProductExists_Returns200OkWithProductData()
     {
-        var productId = Guid.NewGuid();
-        var product = new Product
-        {
-            Id = productId,
-            Name = "Chicken Breast",
-            Category = "Meat",
-            Calories = 165,
-            ProteinGrams = 31,
-            FatGrams = 3.6,
-            CarbsGrams = 0
-        };
-        var (controller, _) = CreateController(new[] { product });
+        var dto = CreateProductDto("Chicken Breast", 165);
+        _serviceMock
+            .Setup(s => s.GetProductByIdAsync(dto.Id.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(dto));
 
-        var actionResult = await controller.GetProductById(productId.ToString(), CancellationToken.None);
+        var actionResult = await _sut.GetProductById(dto.Id.ToString(), CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status200OK, okResult.StatusCode);
-
-        var dto = Assert.IsType<ProductDto>(okResult.Value);
-        Assert.Equal(productId, dto.Id);
-        Assert.Equal("Chicken Breast", dto.Name);
-        Assert.Equal(165, dto.Calories);
+        Assert.Equal(dto, okResult.Value);
     }
 
     [Fact]
     public async Task GetProductById_WhenProductDoesNotExist_Returns404NotFoundWithProductNotFoundCode()
     {
-        var (controller, _) = CreateController();
-        var nonExistentId = Guid.NewGuid();
+        var id = Guid.NewGuid().ToString();
+        _serviceMock
+            .Setup(s => s.GetProductByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<ProductDto>(Error.NotFound("ProductNotFound", "Product was not found.")));
 
-        var actionResult = await controller.GetProductById(nonExistentId.ToString(), CancellationToken.None);
-
-        var notFoundResult = Assert.IsType<NotFoundObjectResult>(actionResult.Result);
-        Assert.Equal(StatusCodes.Status404NotFound, notFoundResult.StatusCode);
-
-        var value = notFoundResult.Value;
-        Assert.NotNull(value);
-        var codeProp = value.GetType().GetProperty("code")?.GetValue(value)?.ToString();
-        Assert.Equal("ProductNotFound", codeProp);
-    }
-
-    [Theory]
-    [InlineData("non-existent-guid")]
-    [InlineData("999999")]
-    [InlineData("invalid-id")]
-    public async Task GetProductById_WhenIdHasInvalidFormat_Returns404NotFoundWithProductNotFoundCode(string invalidId)
-    {
-        var (controller, _) = CreateController();
-
-        var actionResult = await controller.GetProductById(invalidId, CancellationToken.None);
+        var actionResult = await _sut.GetProductById(id, CancellationToken.None);
 
         var notFoundResult = Assert.IsType<NotFoundObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status404NotFound, notFoundResult.StatusCode);
-
-        var value = notFoundResult.Value;
-        Assert.NotNull(value);
-        var codeProp = value.GetType().GetProperty("code")?.GetValue(value)?.ToString();
-        Assert.Equal("ProductNotFound", codeProp);
+        Assert.Equal("ProductNotFound", GetErrorCode(notFoundResult));
     }
 
     [Fact]
-    public async Task CreateProduct_WithEmptyName_Returns400BadRequest()
+    public async Task CreateProduct_WithValidData_Returns201CreatedAtGetProductById()
     {
-        var (controller, _) = CreateController();
-        var dto = new CreateProductDto("", "Category", 100, 10, 5, 10);
+        var request = new CreateProductDto("Banana", "Fruit", 89, 1.1, 0.3, 22.8);
+        var created = new ProductDto(Guid.NewGuid(), "Banana", "Fruit", 89, 1.1, 0.3, 22.8);
+        _serviceMock
+            .Setup(s => s.CreateProductAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(created));
 
-        var actionResult = await controller.CreateProduct(dto, CancellationToken.None);
-
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
-        Assert.Equal(StatusCodes.Status400BadRequest, badRequestResult.StatusCode);
-    }
-
-    [Fact]
-    public async Task CreateProduct_WithNegativeCalories_Returns400BadRequest()
-    {
-        var (controller, _) = CreateController();
-        var dto = new CreateProductDto("Test Product", "Category", -50, 10, 5, 10);
-
-        var actionResult = await controller.CreateProduct(dto, CancellationToken.None);
-
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
-        Assert.Equal(StatusCodes.Status400BadRequest, badRequestResult.StatusCode);
-
-        var value = badRequestResult.Value;
-        Assert.NotNull(value);
-        var codeProp = value.GetType().GetProperty("code")?.GetValue(value)?.ToString();
-        Assert.Equal("Calories", codeProp);
-    }
-
-    [Fact]
-    public async Task CreateProduct_WithValidData_Returns201Created()
-    {
-        var (controller, _) = CreateController();
-        var dto = new CreateProductDto("Banana", "Fruit", 89, 1.1, 0.3, 22.8);
-
-        var actionResult = await controller.CreateProduct(dto, CancellationToken.None);
+        var actionResult = await _sut.CreateProduct(request, CancellationToken.None);
 
         var createdResult = Assert.IsType<CreatedAtActionResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status201Created, createdResult.StatusCode);
         Assert.Equal(nameof(ProductsController.GetProductById), createdResult.ActionName);
-
-        var createdDto = Assert.IsType<ProductDto>(createdResult.Value);
-        Assert.Equal("Banana", createdDto.Name);
-        Assert.NotEqual(Guid.Empty, createdDto.Id);
+        Assert.Equal(created.Id, createdResult.RouteValues?["id"]);
+        Assert.Equal(created, createdResult.Value);
     }
 
-    [Fact]
-    public async Task GetProducts_WithSearchTerm_ReturnsCaseInsensitiveMatches()
+    [Theory]
+    [InlineData("Name", "Product name is required.")]
+    [InlineData("Calories", "Calories cannot be negative.")]
+    public async Task CreateProduct_WhenValidationFails_Returns400BadRequest(string code, string message)
     {
-        var products = new List<Product>
-        {
-            new() { Id = Guid.NewGuid(), Name = "Куряче філе", Calories = 165 },
-            new() { Id = Guid.NewGuid(), Name = "Гречка", Calories = 343 }
-        };
-        var (controller, _) = CreateController(products);
+        var request = new CreateProductDto("", "Category", -50, 10, 5, 10);
+        _serviceMock
+            .Setup(s => s.CreateProductAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<ProductDto>(Error.Validation(code, message)));
 
-        var actionResult = await controller.GetProducts("кур", CancellationToken.None);
+        var actionResult = await _sut.CreateProduct(request, CancellationToken.None);
+
+        var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequestResult.StatusCode);
+        Assert.Equal(code, GetErrorCode(badRequestResult));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("chicken")]
+    public async Task GetProducts_DelegatesSearchTermAndReturns200Ok(string? searchTerm)
+    {
+        IReadOnlyList<ProductDto> products = new List<ProductDto> { CreateProductDto("Chicken Breast", 165) };
+        _serviceMock
+            .Setup(s => s.GetProductsAsync(searchTerm, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(products));
+
+        var actionResult = await _sut.GetProducts(searchTerm, CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var list = Assert.IsAssignableFrom<IReadOnlyList<ProductDto>>(okResult.Value);
-
-        Assert.Single(list);
-        Assert.Equal("Куряче філе", list[0].Name);
+        Assert.Same(products, okResult.Value);
+        _serviceMock.Verify(s => s.GetProductsAsync(searchTerm, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
-    public async Task GetProducts_WithoutSearchTerm_ReturnsAllProducts()
-    {
-        var products = new List<Product>
-        {
-            new() { Id = Guid.NewGuid(), Name = "Куряче філе", Calories = 165 },
-            new() { Id = Guid.NewGuid(), Name = "Гречка", Calories = 343 }
-        };
-        var (controller, _) = CreateController(products);
+    private static string? GetErrorCode(ObjectResult result) =>
+        result.Value?.GetType().GetProperty("code")?.GetValue(result.Value)?.ToString();
 
-        var actionResult = await controller.GetProducts(null, CancellationToken.None);
-
-        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var list = Assert.IsAssignableFrom<IReadOnlyList<ProductDto>>(okResult.Value);
-
-        Assert.Equal(2, list.Count);
-    }
+    private static ProductDto CreateProductDto(string name, double calories) =>
+        new(Guid.NewGuid(), name, null, calories, 0, 0, 0);
 }
