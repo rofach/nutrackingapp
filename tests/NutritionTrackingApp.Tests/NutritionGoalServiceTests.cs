@@ -120,6 +120,123 @@ public class NutritionGoalServiceTests
         Assert.Equal(465.8, result.Value.CarbsGrams, 1);
     }
 
+    [Fact]
+    public async Task CalculateGoals_TC06_HighWeightDeficit_ClampsCarbsToZero()
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Female,
+            Age: 80,
+            WeightKg: 180.0,
+            HeightCm: 120.0,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.WeightLoss
+        );
+
+        // Act
+        var result = await _sut.CalculateGoalsAsync(dto);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1989.0, result.Value.Bmr, 2);
+        Assert.Equal(2386.8, result.Value.Tdee, 1);
+        Assert.Equal(1886.8, result.Value.TargetCalories, 1);
+        Assert.Equal(360.0, result.Value.ProteinGrams, 1);
+        Assert.Equal(52.4, result.Value.FatGrams, 1);
+        Assert.Equal(0.0, result.Value.CarbsGrams, 1);
+    }
+
+    [Theory]
+    [InlineData(180.0, 50.0)]
+    [InlineData(200.0, 120.0)]
+    [InlineData(400.0, 150.0)]
+    public async Task CalculateGoals_HighWeightWeightLoss_CarbsNeverNegative(double weightKg, double heightCm)
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Female,
+            Age: 80,
+            WeightKg: weightKg,
+            HeightCm: heightCm,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.WeightLoss
+        );
+
+        // Act
+        var result = await _sut.CalculateGoalsAsync(dto);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.CarbsGrams >= 0);
+    }
+
+    [Fact]
+    public async Task CalculateGoals_BoundaryUpperWeightAndHeight_ReturnsSuccessResult()
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Male,
+            Age: 30,
+            WeightKg: 400.0,
+            HeightCm: 260.0,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.Maintenance
+        );
+
+        // Act
+        var result = await _sut.CalculateGoalsAsync(dto);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.TargetCalories > 0);
+    }
+
+    [Fact]
+    public async Task CalculateGoals_WeightAboveUpperBound_ReturnsValidationFailure()
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Male,
+            Age: 25,
+            WeightKg: 400.1,
+            HeightCm: 170.0,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.Maintenance
+        );
+
+        // Act
+        var result = await _sut.CalculateGoalsAsync(dto);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Validation, result.Error.Type);
+        Assert.Equal("InvalidWeight", result.Error.Code);
+        Assert.Equal("Weight must be at most 400 kg.", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task CalculateGoals_HeightAboveUpperBound_ReturnsValidationFailure()
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Male,
+            Age: 25,
+            WeightKg: 70.0,
+            HeightCm: 260.1,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.Maintenance
+        );
+
+        // Act
+        var result = await _sut.CalculateGoalsAsync(dto);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Validation, result.Error.Type);
+        Assert.Equal("InvalidHeight", result.Error.Code);
+        Assert.Equal("Height must be at most 260 cm.", result.Error.Message);
+    }
+
     [Theory]
     [InlineData(10)]
     [InlineData(120)]
