@@ -51,15 +51,37 @@ public class CalculateNutritionGoalDtoValidatorTests
         Assert.True(result.IsValid);
     }
 
-    [Fact]
-    public void Validate_BoundaryHeight_ReturnsValidResult()
+    [Theory]
+    [InlineData(50.0)]
+    [InlineData(260.0)]
+    public void Validate_BoundaryHeight_ReturnsValidResult(double validHeight)
     {
         // Arrange
         var dto = new CalculateNutritionGoalDto(
             Gender: Gender.Female,
             Age: 30,
             WeightKg: 55.0,
-            HeightCm: 50.0,
+            HeightCm: validHeight,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.Maintenance
+        );
+
+        // Act
+        var result = _validator.Validate(dto);
+
+        // Assert
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_BoundaryWeightUpperBound_ReturnsValidResult()
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Male,
+            Age: 30,
+            WeightKg: 400.0,
+            HeightCm: 180.0,
             ActivityLevel: ActivityLevel.Sedentary,
             Goal: NutritionGoal.Maintenance
         );
@@ -123,6 +145,29 @@ public class CalculateNutritionGoalDtoValidatorTests
     }
 
     [Theory]
+    [InlineData(400.1)]
+    [InlineData(500.0)]
+    public void Validate_WeightAboveUpperBound_HasInvalidWeightError(double invalidWeight)
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Male,
+            Age: 25,
+            WeightKg: invalidWeight,
+            HeightCm: 170.0,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.Maintenance
+        );
+
+        // Act
+        var result = _validator.Validate(dto);
+
+        // Assert
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorCode == "InvalidWeight" && e.ErrorMessage == "Weight must be at most 400 kg.");
+    }
+
+    [Theory]
     [InlineData(49.9)]
     [InlineData(30.0)]
     [InlineData(0.0)]
@@ -145,6 +190,29 @@ public class CalculateNutritionGoalDtoValidatorTests
         // Assert
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.ErrorCode == "InvalidHeight" && e.ErrorMessage == "Height must be at least 50 cm.");
+    }
+
+    [Theory]
+    [InlineData(260.1)]
+    [InlineData(300.0)]
+    public void Validate_HeightAboveUpperBound_HasInvalidHeightError(double invalidHeight)
+    {
+        // Arrange
+        var dto = new CalculateNutritionGoalDto(
+            Gender: Gender.Male,
+            Age: 25,
+            WeightKg: 70.0,
+            HeightCm: invalidHeight,
+            ActivityLevel: ActivityLevel.Sedentary,
+            Goal: NutritionGoal.Maintenance
+        );
+
+        // Act
+        var result = _validator.Validate(dto);
+
+        // Assert
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorCode == "InvalidHeight" && e.ErrorMessage == "Height must be at most 260 cm.");
     }
 
     [Fact]

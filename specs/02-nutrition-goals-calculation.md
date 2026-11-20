@@ -50,13 +50,15 @@ Macros are derived from `TargetCalories` and `WeightKg`:
 |----------|---------|-------|
 | **Protein** | `2.0 * WeightKg` (grams) | Fixed rate per kg of body weight |
 | **Fat**     | `0.25 * TargetCalories / 9` (grams) | 25 % of target calories; 1 g fat = 9 kcal |
-| **Carbs**   | `(TargetCalories - ProteinCalories - FatCalories) / 4` (grams) | Remainder; 1 g protein = 4 kcal, 1 g carb = 4 kcal |
+| **Carbs**   | `Math.Max(0, (TargetCalories - ProteinCalories - FatCalories) / 4)` (grams) | Remainder, clamped to minimum `0`; 1 g protein = 4 kcal, 1 g carb = 4 kcal |
 
 Where:
 - `ProteinCalories = ProteinGrams * 4`
 - `FatCalories = FatGrams * 9`
 
 All gram values are rounded to **one decimal place** (`Math.Round(value, 1)`).
+
+> **Non-negative carbs guard (NTA-76)**: When `ProteinCalories + FatCalories` exceeds `TargetCalories` (for example, high body weight in `WeightLoss` mode), `CarbsGrams` is clamped to `0` via `Math.Max(0, ...)` before rounding so it can never be negative.
 
 ---
 
@@ -68,8 +70,8 @@ All validations are implemented via **FluentValidation** (`AbstractValidator<Cal
 |----------------|-----------------------------------------|------------------------|------------------------------------------------------|
 | `Gender`       | Must be a defined `Gender` enum value   | `InvalidGender`        | `"Gender must be either 'Male' or 'Female'."`        |
 | `Age`          | Must be between 10 and 120 (inclusive)  | `InvalidAge`           | `"Age must be between 10 and 120."`                  |
-| `WeightKg`     | Must be greater than 0                  | `InvalidWeight`        | `"Weight must be greater than 0."`                   |
-| `HeightCm`     | Must be >= 50                           | `InvalidHeight`        | `"Height must be at least 50 cm."`                   |
+| `WeightKg`     | Must be > 0 and <= 400                  | `InvalidWeight`        | `"Weight must be greater than 0."` / `"Weight must be at most 400 kg."` |
+| `HeightCm`     | Must be >= 50 and <= 260                | `InvalidHeight`        | `"Height must be at least 50 cm."` / `"Height must be at most 260 cm."` |
 | `ActivityLevel`| Must be a defined `ActivityLevel` enum  | `InvalidActivityLevel` | `"Activity level is not valid."`                     |
 | `Goal`         | Must be a defined `NutritionGoal` enum  | `InvalidGoal`          | `"Goal is not valid."`                               |
 
@@ -217,13 +219,28 @@ public record NutritionGoalResultDto(
 
 ### TC-05: Validation Failures
 
-| Input Override | Expected Error Code | HTTP Status |
-|----------------|---------------------|-------------|
-| `Age = 5`      | `InvalidAge`        | 400 |
-| `Age = 130`    | `InvalidAge`        | 400 |
-| `WeightKg = 0` | `InvalidWeight`     | 400 |
-| `WeightKg = -5`| `InvalidWeight`     | 400 |
-| `HeightCm = 30`| `InvalidHeight`     | 400 |
+| Input Override     | Expected Error Code | HTTP Status |
+|--------------------|---------------------|-------------|
+| `Age = 5`          | `InvalidAge`        | 400 |
+| `Age = 130`        | `InvalidAge`        | 400 |
+| `WeightKg = 0`     | `InvalidWeight`     | 400 |
+| `WeightKg = -5`    | `InvalidWeight`     | 400 |
+| `WeightKg = 400.1` | `InvalidWeight`     | 400 |
+| `HeightCm = 30`    | `InvalidHeight`     | 400 |
+| `HeightCm = 260.1` | `InvalidHeight`     | 400 |
+
+### TC-06: High Weight Deficit — Non-Negative Carbs (NTA-76)
+
+**Input**: Gender = Female, Age = 80, WeightKg = 180, HeightCm = 120, ActivityLevel = Sedentary, Goal = WeightLoss
+
+| Step | Calculation | Result |
+|------|-------------|--------|
+| BMR  | `10 * 180 + 6.25 * 120 - 5 * 80 - 161` | **1989.0** |
+| TDEE | `1989.0 * 1.2` | **2386.8** |
+| TargetCalories | `2386.8 - 500` | **1886.8** |
+| ProteinGrams | `2.0 * 180` | **360.0** (1440.0 kcal) |
+| FatGrams | `0.25 * 1886.8 / 9` | **52.4** (471.6 kcal) |
+| CarbsGrams | `Math.Max(0, (1886.8 - 1440.0 - 471.6) / 4)` | **0.0** (clamped from **-6.2**) |
 
 ---
 
@@ -251,3 +268,5 @@ public record NutritionGoalResultDto(
 - **AC-6**: Request with `weightKg = 0` returns `400 Bad Request` with `code = "InvalidWeight"`.
 - **AC-7**: Request with `heightCm = 30` returns `400 Bad Request` with `code = "InvalidHeight"`.
 - **AC-8**: All enum fields in request/response are serialized as JSON strings.
+- **AC-9** (NTA-76): For high body weight in `WeightLoss` mode (TC-06), `carbsGrams` is clamped to `0` (`>= 0`) and never negative.
+- **AC-10** (NTA-76): Request with `weightKg > 400` returns `400 Bad Request` with `code = "InvalidWeight"`, and `heightCm > 260` returns `400 Bad Request` with `code = "InvalidHeight"`.

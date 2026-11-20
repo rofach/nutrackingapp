@@ -60,7 +60,7 @@ public class NutritionGoalService : INutritionGoalService
 
         double proteinGrams = Math.Round(2.0 * dto.WeightKg, 1);
         double fatGrams = Math.Round(0.25 * targetCalories / 9.0, 1);
-        double carbsGrams = Math.Round((targetCalories - (proteinGrams * 4.0) - (fatGrams * 9.0)) / 4.0, 1);
+        double carbsGrams = Math.Round(Math.Max(0, (targetCalories - (proteinGrams * 4.0) - (fatGrams * 9.0)) / 4.0), 1);
 
         var resultDto = new NutritionGoalResultDto(
             bmr,

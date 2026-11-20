@@ -19,12 +19,18 @@ public class CalculateNutritionGoalDtoValidator : AbstractValidator<CalculateNut
         RuleFor(x => x.WeightKg)
             .GreaterThan(0)
             .WithErrorCode("InvalidWeight")
-            .WithMessage("Weight must be greater than 0.");
+            .WithMessage("Weight must be greater than 0.")
+            .LessThanOrEqualTo(400)
+            .WithErrorCode("InvalidWeight")
+            .WithMessage("Weight must be at most 400 kg.");
 
         RuleFor(x => x.HeightCm)
             .GreaterThanOrEqualTo(50)
             .WithErrorCode("InvalidHeight")
-            .WithMessage("Height must be at least 50 cm.");
+            .WithMessage("Height must be at least 50 cm.")
+            .LessThanOrEqualTo(260)
+            .WithErrorCode("InvalidHeight")
+            .WithMessage("Height must be at most 260 cm.");
 
         RuleFor(x => x.ActivityLevel)
             .IsInEnum()
