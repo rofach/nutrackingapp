@@ -12,6 +12,10 @@
   background-color: rgb(255 255 255 / 96%);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--nf-border);
+
+  @media (min-width: 768px) {
+    display: none;
+  }
 }
 
 .app-main {
@@ -74,6 +78,10 @@
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--nf-border);
   box-shadow: 0 -2px 10px rgb(17 24 39 / 5%);
+
+  @media (min-width: 768px) {
+    display: none;
+  }
 }
 
 .bottom-tab {
