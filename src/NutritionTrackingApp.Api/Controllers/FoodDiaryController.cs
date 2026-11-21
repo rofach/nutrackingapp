@@ -1,0 +1,39 @@
+using Microsoft.AspNetCore.Mvc;
+using NutritionTrackingApp.Api.Common;
+using NutritionTrackingApp.Application.DTOs;
+using NutritionTrackingApp.Application.Services.FoodDiary;
+
+namespace NutritionTrackingApp.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/food-diary")]
+public class FoodDiaryController : ControllerBase
+{
+    private readonly IFoodDiaryService _foodDiaryService;
+
+    public FoodDiaryController(IFoodDiaryService foodDiaryService)
+    {
+        _foodDiaryService = foodDiaryService;
+    }
+
+    [HttpPost("entries")]
+    [ProducesResponseType(typeof(FoodDiaryEntryResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<FoodDiaryEntryResponseDto>> CreateEntry(
+        [FromBody] CreateFoodDiaryEntryDto dto,
+        CancellationToken cancellationToken)
+    {
+        var result = await _foodDiaryService.CreateEntryAsync(dto, cancellationToken);
+        return result.ToCreatedResult();
+    }
+
+    [HttpDelete("entries/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> DeleteEntry(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _foodDiaryService.DeleteEntryAsync(id, cancellationToken);
+        return result.ToActionResult();
+    }
+}

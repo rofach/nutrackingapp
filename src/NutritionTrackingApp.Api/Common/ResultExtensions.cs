@@ -35,6 +35,14 @@ public static class ResultExtensions
         return MapError(result.Error);
     }
 
+    public static ActionResult<T> ToCreatedResult<T>(this Result<T> result)
+    {
+        if (result.IsSuccess)
+            return new ObjectResult(result.Value) { StatusCode = StatusCodes.Status201Created };
+
+        return MapError(result.Error);
+    }
+
     private static ObjectResult MapError(Error error)
     {
         var errorResponse = new

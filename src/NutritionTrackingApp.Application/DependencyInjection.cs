@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using NutritionTrackingApp.Application.Services;
+using NutritionTrackingApp.Application.Services.FoodDiary;
 using NutritionTrackingApp.Application.Services.NutritionGoals;
 
 namespace NutritionTrackingApp.Application;
@@ -11,6 +12,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<INutritionGoalService, NutritionGoalService>();
+        services.AddScoped<IFoodDiaryService, FoodDiaryService>();
 
         // Automatically register all FluentValidation validators from this assembly
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
