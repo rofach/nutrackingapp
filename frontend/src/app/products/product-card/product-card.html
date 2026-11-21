@@ -1,0 +1,48 @@
+<button
+  type="button"
+  (click)="onSelect()"
+  [attr.aria-pressed]="selected()"
+  [class.dish-card--selected]="selected()"
+  class="dish-card w-full text-left"
+>
+  <div class="dish-card__icon" [class.dish-card__icon--selected]="selected()" aria-hidden="true">
+    <mat-icon fontSet="material-symbols-outlined">{{ categoryIcon() }}</mat-icon>
+  </div>
+
+  <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <h3
+        class="m-0 text-[15px] font-bold leading-snug truncate"
+        [class.text-white]="selected()"
+        [class.text-[var(--nf-text-secondary)]]="!selected()"
+      >
+        {{ product().name }}
+      </h3>
+      @if (product().category) {
+        <span
+          class="text-[12px] font-medium"
+          [class.text-[#064e3b]]="selected()"
+          [class.text-[var(--nf-muted)]]="!selected()"
+        >
+          • {{ product().category }} • 100 г
+        </span>
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-[12px]">
+      <span class="macro-pill" [class.macro-pill--selected]="selected()">
+        <strong>Б:</strong> {{ product().proteinGrams | number: '1.0-1' }} г
+      </span>
+      <span class="macro-pill" [class.macro-pill--selected]="selected()">
+        <strong>Ж:</strong> {{ product().fatGrams | number: '1.0-1' }} г
+      </span>
+      <span class="macro-pill" [class.macro-pill--selected]="selected()">
+        <strong>В:</strong> {{ product().carbsGrams | number: '1.0-1' }} г
+      </span>
+    </div>
+  </div>
+
+  <div class="calorie-badge shrink-0" [class.calorie-badge--selected]="selected()">
+    {{ product().calories | number: '1.0-1' }} ккал
+  </div>
+</button>

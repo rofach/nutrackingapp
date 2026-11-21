@@ -1,0 +1,125 @@
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 12px 0 16px;
+  border-radius: 10px;
+  background-color: var(--nf-input-bg);
+  color: var(--nf-input-text);
+  border: 1.5px solid transparent;
+  transition: border-color 150ms ease, background-color 150ms ease;
+
+  &:focus-within {
+    border-color: var(--nf-primary);
+    background-color: #f3eff5;
+  }
+}
+
+.search-field__leading-icon {
+  color: var(--nf-input-text);
+  flex-shrink: 0;
+}
+
+.search-field__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--nf-text);
+  font-family: 'Roboto', 'Inter', sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0.25px;
+
+  &::placeholder {
+    color: var(--nf-input-text);
+    opacity: 0.85;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.search-field__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--nf-input-text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease;
+
+  &:hover {
+    background-color: rgb(73 69 79 / 10%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nf-primary);
+    outline-offset: 2px;
+  }
+}
+
+.macro-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--nf-border);
+  border-radius: 6px;
+  background-color: var(--nf-surface);
+}
+
+.macro-summary-card__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--nf-text-secondary);
+}
+
+.macro-summary-card__value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--nf-text-secondary);
+}
+
+.macro-summary-card__unit {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nf-muted);
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background-color: var(--nf-primary);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+
+  &:hover {
+    background-color: var(--nf-primary-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nf-primary);
+    outline-offset: 2px;
+  }
+}
