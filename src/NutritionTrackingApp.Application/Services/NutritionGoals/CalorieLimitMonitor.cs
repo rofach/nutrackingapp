@@ -11,26 +11,14 @@ public interface ICalorieLimitMonitor
 
 public class CalorieLimitMonitor : ICalorieLimitMonitor
 {
+    private const double WarningThreshold = 0.8;
+    private const int RoundingPrecision = 2;
+
     public Result<CalorieLimitStatusDto> Evaluate(EvaluateCalorieLimitDto dto)
     {
-        CalorieLimitStatus status;
-        if (dto.ConsumedCalories > dto.DailyLimitCalories)
-        {
-            status = CalorieLimitStatus.Exceeded;
-        }
-        else if (dto.ConsumedCalories >= dto.DailyLimitCalories * 0.8)
-        {
-            status = CalorieLimitStatus.Warning;
-        }
-        else
-        {
-            status = CalorieLimitStatus.Normal;
-        }
-
-        var percentageUsed = Math.Round((dto.ConsumedCalories / dto.DailyLimitCalories) * 100.0, 2);
-        var exceededBy = dto.ConsumedCalories > dto.DailyLimitCalories
-            ? Math.Round(dto.ConsumedCalories - dto.DailyLimitCalories, 2)
-            : 0.0;
+        var status = DetermineStatus(dto.ConsumedCalories, dto.DailyLimitCalories);
+        var percentageUsed = Math.Round((dto.ConsumedCalories / dto.DailyLimitCalories) * 100.0, RoundingPrecision);
+        var exceededBy = Math.Round(Math.Max(0.0, dto.ConsumedCalories - dto.DailyLimitCalories), RoundingPrecision);
 
         return Result.Success(new CalorieLimitStatusDto(
             status,
@@ -38,5 +26,20 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
             dto.DailyLimitCalories,
             percentageUsed,
             exceededBy));
+    }
+
+    private static CalorieLimitStatus DetermineStatus(double consumedCalories, double dailyLimitCalories)
+    {
+        if (consumedCalories > dailyLimitCalories)
+        {
+            return CalorieLimitStatus.Exceeded;
+        }
+
+        if (consumedCalories >= dailyLimitCalories * WarningThreshold)
+        {
+            return CalorieLimitStatus.Warning;
+        }
+
+        return CalorieLimitStatus.Normal;
     }
 }
