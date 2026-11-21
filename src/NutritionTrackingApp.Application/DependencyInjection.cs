@@ -11,6 +11,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<INutritionGoalService, NutritionGoalService>();
+        services.AddScoped<ICalorieLimitMonitor, CalorieLimitMonitor>();
 
         // Automatically register all FluentValidation validators from this assembly
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);

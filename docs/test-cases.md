@@ -7,7 +7,7 @@
 | **NUT-1** | `[API] Розрахунок добової норми калорій та БЖВ за формулою Міффліна-Сан Жеора` | Backend (`Application`, `Api`) | Параметризовані тести (`[Theory]` / `[InlineData]`), валідація |
 | **NTA-57** | `[API] Каталог продуктів: валідація, пошук та отримання за ID` | Backend (`Application`, `Infrastructure`, `Api`) | **Реалізовано** (`ProductService`, `CreateProductDtoValidator`), unit-тести з моками (`Moq`) |
 | **NUT-3** | `[API] Логування прийомів їжі у щоденник харчування` | Backend (`Application`, `Infrastructure`, `Api`) | Масштабування БЖВ, перевірка викликів репозиторію (`Moq`), інтеграційний сценарій БД |
-| **NUT-4** | `[API] Контроль перевищення добового ліміту калорій` | Backend (`Application`, `Api`) | **Історія для TDD** (Red → Green → Refactor) |
+| **NTA-59** | `[API] Контроль перевищення добового ліміту калорій (TDD)` | Backend (`Application`, `Api`) | **Історія для TDD** (2 цикли Red → Green → Refactor) |
 | **NUT-5** | `[Front] Відображення каталогу продуктів із живим пошуком` | Frontend (`Angular`) | Стани UI (пошук, порожній стан, помилка API) |
 
 ---
@@ -30,7 +30,7 @@
 | Валідна порція | `0.1..5000.0` | Валідний | `0.1`, `100`, `200`, `5000.0` | `201 Created`, пропорційне масштабування калорій і БЖВ |
 | Надмірно велика порція | `> 5000.0` | Невалідний | `5000.1`, `10000` | `400 Bad Request` (`Error.Validation`) |
 
-### 1.3. Параметри `ConsumedCalories` і `DailyLimitCalories` (`NUT-4` — TDD)
+### 1.3. Параметри `ConsumedCalories` і `DailyLimitCalories` (`NTA-59` — TDD)
 Логіка статусів (при `limit > 0` та `consumed >= 0`):
 - **`Normal`**: `0 <= consumed < 0.8 * limit` (строго менше `80%` ліміту)
 - **`Warning`**: `0.8 * limit <= consumed <= limit` (від `80%` до `100%` включно)
@@ -67,10 +67,10 @@
 | **TC-13** | NUT-3 | Граничні валідні порції: `GramsConsumed = 0.1` та `GramsConsumed = 5000.0` | Викликати `POST /api/v1/food-diary/entries` | `201 Created`; макроси масштабуються пропорційно без переповнення або втрати точності | Граничний |
 | **TC-14** | NUT-3 | Невалідна маса порції (`GramsConsumed = 0`, `-50` або `5000.1`) або неіснуючий `ProductId` | Викликати `POST /api/v1/food-diary/entries` | `400 Bad Request` для невалідної маси або `404 Not Found` для відсутнього продукту; запис у БД не створюється | Негативний |
 | **TC-15** | NUT-3 | Запис щоденника створено через `POST /api/v1/food-diary/entries` у In-Memory EF Core БД | Перевірити стан через `GET` за дату та видалити через `DELETE /api/v1/food-diary/entries/{id}` | Після `POST` запис присутній у щоденнику з коректною сумою калорій; після `DELETE` повертається `204 No Content` і запис видалено з БД | Позитивний |
-| **TC-16** | NUT-4 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1599` (`79.95%` від ліміту — перед самою межею `80%`) | Викликати оцінку статусу денного ліміту | Повертається `Result.Success` зі статусом `Normal`, сповіщення про наближення до ліміту не формується | Граничний |
-| **TC-17** | NUT-4 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1600` (`80.0%`) та окремо `ConsumedCalories = 2000` (`100.0%`) | Викликати оцінку статусу денного ліміту | В обох граничних випадках статус `Warning`; тригер попередження спрацьовує (не більше 1 разу за день) | Граничний |
-| **TC-18** | NUT-4 | `DailyLimitCalories = 2000`, `ConsumedCalories = 2001` (`100.05%`) | Викликати оцінку статусу денного ліміту | Повертається статус `Exceeded` з величиною перевищення `1` ккал | Граничний |
-| **TC-19** | NUT-4 | `DailyLimitCalories = 0` або `-100`, або `ConsumedCalories = -1` | Викликати оцінку статусу денного ліміту | `Result.IsFailure == true`, `Error.Validation` (`400 Bad Request`), бо ліміт має бути `> 0`, а спожите `>= 0` | Негативний |
+| **TC-16** | NTA-59 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1500` (`75%`) та `1599` / `1599.9` (перед межею `80%`) | Викликати оцінку статусу денного ліміту | Повертається `Result.Success` зі статусом `Normal`, `ExceededByCalories = 0`, сповіщення про наближення до ліміту не формується | Граничний |
+| **TC-17** | NTA-59 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1600` (`80.0%`) та окремо `ConsumedCalories = 2000` (`100.0%`) | Викликати оцінку статусу денного ліміту | В обох граничних випадках статус `Warning`, `ExceededByCalories = 0`; тригер попередження спрацьовує (не більше 1 разу за день) | Граничний |
+| **TC-18** | NTA-59 | `DailyLimitCalories = 2000`, `ConsumedCalories = 2000.1` (`> 100%`) та `2001` (`100.05%`) | Викликати оцінку статусу денного ліміту | Повертається статус `Exceeded` з величиною перевищення `0.1` та `1` ккал відповідно | Граничний |
+| **TC-19** | NTA-59 | `DailyLimitCalories = 0` або `-100` (`<= 0`), або `ConsumedCalories = -1` (`< 0`) | Викликати оцінку статусу денного ліміту | `Result.IsFailure == true`, `Error.Validation` (`400 Bad Request`); для `limit <= 0` повідомлення `"Ліміт повинен бути більше нуля"` | Негативний |
 | **TC-20** | NUT-5 | Відкрита сторінка каталогу продуктів в Angular; користувач вводить `"неіснуючий_продукт"` у поле пошуку | Зачекати `300 ms` debounce після введення запиту | Виконано 1 HTTP-запит `GET /api/v1/products?searchTerm=...`; на UI відображається стан порожнього результату (без крашу компонента) | Негативний / UI |
 
 ---
@@ -82,6 +82,6 @@
 | **NUT-1** | `TC-01` – `TC-05` | `NutritionGoals/NutritionGoalServiceTests.cs`, `NutritionGoals/CalculateGoalDtoValidatorTests.cs` | Unit + Parametrized (`[Theory]`) | Заплановано |
 | **NTA-57** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести — окрема історія) |
 | **NUT-3** | `TC-12` – `TC-15` | `FoodDiary/FoodDiaryServiceTests.cs`, `FoodDiary/FoodDiaryIntegrationTests.cs` | Unit (`Moq`) + Integration (InMemory) | Заплановано |
-| **NUT-4** | `TC-16` – `TC-19` | `NutritionGoals/CalorieLimitMonitorTests.cs` | TDD (Unit + Boundary) | Заплановано (TDD) |
+| **NTA-59** | `TC-16` – `TC-19` | `NutritionGoals/CalorieLimitMonitorTests.cs` | TDD (Unit + Boundary) | Реалізовано (TDD — 2 цикли Red → Green → Refactor, 23 тести) |
 | **NUT-5** | `TC-20` | `*.spec.ts` (Angular Jasmine/Karma або Jest) | Frontend Component Test | Заплановано |
 
