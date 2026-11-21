@@ -38,9 +38,9 @@ Keep descriptions short, imperative, lowercase, and without a trailing period. I
    - Write "fix", not "fixed" or "fixes".
 
 3. **Scope (Optional)**:
-   You may include an optional scope in parentheses if it clarifies the module:
+   You may include an optional generic module scope in parentheses if it clarifies the area (avoid framework/library names like `angular` in commit messages):
    - `feat(api): add products search controller`
-   - `feat(angular): add water log card component`
+   - `feat(frontend): add water log card component`
    - `fix(domain): validate user height bounds`
    - `docs(specs): update food diary contract`
 
@@ -86,6 +86,6 @@ git commit -m "docs: add jira and pr conventions to commit rules"
 git commit -m "test: add unit tests for product service (NUT-2)"
 
 # Configuration / Packages
-git commit -m "chore: configure cors for angular client"
+git commit -m "chore: configure cors for frontend client"
 ```
 

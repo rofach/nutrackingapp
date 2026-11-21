@@ -65,7 +65,7 @@ NutritionTrackingApp/
 
 All commits, branches, and PR titles must follow **Conventional Commits** + Jira traceability as detailed in [`docs/git-commit-rules.md`](./docs/git-commit-rules.md):
 - **Format**: `<type>: <short description> (NUT-X)` (include uppercase Jira key when tied to a story/task).
-- **Style**: Imperative mood, lowercase description, no trailing period, under 72 chars.
+- **Style**: Imperative mood, lowercase description, no trailing period, under 72 chars. Do NOT mention `angular` in commit messages or scopes (use generic scopes like `frontend` or omit scope).
 - **Examples**:
   - `feat: add water tracking endpoint (NUT-5)`
   - `fix: correct bmr multiplier for female (NUT-1)`
