@@ -1,16 +1,16 @@
-<section class="max-w-[1074px] mx-auto flex flex-col gap-6">
-  <header class="flex flex-wrap items-center justify-between gap-4">
+<section class="max-w-[1074px] mx-auto flex flex-col gap-4 sm:gap-6">
+  <header class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="m-0 text-[20px] font-bold text-[var(--nf-text)]">
+      <h1 class="m-0 text-[18px] sm:text-[20px] font-bold text-[var(--nf-text)]">
         Каталог продуктів
       </h1>
-      <p class="m-0 mt-1 text-[13px] text-[var(--nf-muted)]">
+      <p class="m-0 mt-0.5 text-[12px] sm:text-[13px] text-[var(--nf-muted)]">
         Пошук продуктів у базі та перегляд калорійності і БЖВ на 100 г
       </p>
     </div>
 
     <div
-      class="bg-[var(--nf-border)] px-5 py-2.5 rounded-[4px] text-[13px] font-bold text-[var(--nf-text-secondary)]"
+      class="bg-[var(--nf-border)] px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-[4px] text-[12px] sm:text-[13px] font-bold text-[var(--nf-text-secondary)]"
       aria-live="polite"
     >
       @if (isLoading()) {
@@ -21,7 +21,7 @@
     </div>
   </header>
 
-  <div class="flex flex-col gap-2">
+  <div class="search-sticky-wrapper flex flex-col gap-2">
     <label
       for="product-search-input"
       class="text-[13px] font-bold text-[var(--nf-text-secondary)]"
@@ -41,6 +41,8 @@
       <input
         id="product-search-input"
         type="search"
+        inputmode="search"
+        enterkeyhint="search"
         [formControl]="searchControl"
         placeholder="Курка, вівсянка, йогурт..."
         autocomplete="off"
@@ -70,7 +72,7 @@
   @if (selectedProduct(); as selected) {
     <section
       aria-label="Деталі обраного продукту"
-      class="grid grid-cols-2 md:grid-cols-4 gap-4"
+      class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4"
     >
       <div class="macro-summary-card">
         <span class="macro-summary-card__label">Калорії (100 г)</span>
@@ -109,7 +111,7 @@
   @if (errorMessage(); as error) {
     <div
       role="alert"
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[10px] border border-red-300 bg-red-50 text-red-900"
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-[10px] border border-red-300 bg-red-50 text-red-900"
     >
       <div class="flex items-center gap-3">
         <mat-icon fontSet="material-symbols-outlined" class="text-red-600 shrink-0">
@@ -120,7 +122,7 @@
       <button
         type="button"
         (click)="retry()"
-        class="action-btn shrink-0"
+        class="action-btn w-full sm:w-auto shrink-0"
       >
         Спробувати ще раз
       </button>
@@ -129,7 +131,7 @@
     <div
       role="status"
       aria-live="polite"
-      class="flex flex-col items-center justify-center gap-3 py-14 rounded-[10px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
+      class="flex flex-col items-center justify-center gap-3 py-12 sm:py-14 rounded-[10px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
     >
       <mat-spinner diameter="36" />
       <p class="m-0 text-[14px] font-medium text-[var(--nf-text-secondary)]">
@@ -140,7 +142,7 @@
     <div
       role="status"
       aria-live="polite"
-      class="flex flex-col items-center justify-center gap-3 py-14 px-6 text-center rounded-[10px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
+      class="flex flex-col items-center justify-center gap-3 py-12 sm:py-14 px-5 text-center rounded-[10px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
     >
       <mat-icon
         fontSet="material-symbols-outlined"
@@ -159,14 +161,14 @@
         <button
           type="button"
           (click)="clearSearch()"
-          class="action-btn mt-1"
+          class="action-btn mt-1 w-full sm:w-auto"
         >
           Очистити пошук
         </button>
       }
     </div>
   } @else {
-    <div class="flex flex-col gap-3" [class.opacity-60]="isLoading()">
+    <div class="flex flex-col gap-2.5 sm:gap-3" [class.opacity-60]="isLoading()">
       @for (product of products(); track product.id) {
         <app-product-card
           [product]="product"

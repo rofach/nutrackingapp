@@ -1,7 +1,38 @@
-<div class="min-h-screen flex flex-col md:flex-row bg-[var(--nf-surface)]">
+<div class="app-shell min-h-dvh flex flex-col md:flex-row bg-[var(--nf-surface)]">
+  <header class="mobile-topbar md:hidden">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <img
+        ngSrc="assets/logo-icon.png"
+        width="36"
+        height="36"
+        priority
+        alt="Логотип NutriFlow"
+        class="rounded-lg object-cover shrink-0"
+      />
+      <div class="min-w-0">
+        <span class="block text-[17px] font-bold tracking-[0.2px] text-[var(--nf-text)] leading-tight">
+          NutriFlow
+        </span>
+        <span class="block text-[11px] font-medium text-[var(--nf-muted)] leading-tight">
+          Щоденник харчування
+        </span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <img
+        ngSrc="assets/user-avatar.png"
+        width="36"
+        height="36"
+        alt="Аватар користувача"
+        class="rounded-full object-cover border border-[var(--nf-border)]"
+      />
+    </div>
+  </header>
+
   <aside
     aria-label="Головна навігація"
-    class="w-full md:w-[280px] md:shrink-0 border-b md:border-b-0 md:border-r border-[var(--nf-border)] bg-[var(--nf-surface)] flex flex-col justify-between px-6 py-5"
+    class="hidden md:flex md:w-[280px] md:shrink-0 md:sticky md:top-0 md:h-dvh border-r border-[var(--nf-border)] bg-[var(--nf-surface)] flex-col justify-between px-6 py-5"
   >
     <div>
       <div class="flex items-start gap-3">
@@ -25,7 +56,7 @@
 
       <hr class="my-4 border-0 border-t border-[var(--nf-border)]" />
 
-      <nav class="flex flex-row md:flex-col gap-1.5 overflow-x-auto md:overflow-visible">
+      <nav class="flex flex-col gap-1.5">
         @for (item of navItems; track item.label) {
           @if (item.route) {
             <a
@@ -50,7 +81,7 @@
     </div>
 
     <div
-      class="hidden md:flex items-center gap-4 mt-8 px-4 py-3 rounded-[12px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
+      class="flex items-center gap-4 mt-8 px-4 py-3 rounded-[12px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
     >
       <img
         ngSrc="assets/user-avatar.png"
@@ -70,7 +101,32 @@
     </div>
   </aside>
 
-  <main class="flex-1 min-w-0 px-5 py-6 md:px-9 md:py-7">
+  <main class="app-main flex-1 min-w-0 px-4 pt-4 md:px-9 md:py-7">
     <router-outlet />
   </main>
+
+  <nav aria-label="Мобільна навігація" class="mobile-bottom-nav md:hidden">
+    @for (item of navItems; track item.label) {
+      @if (item.route) {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="bottom-tab--active"
+          class="bottom-tab"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</mat-icon>
+          <span class="bottom-tab__label">{{ item.shortLabel }}</span>
+        </a>
+      } @else {
+        <button
+          type="button"
+          disabled
+          class="bottom-tab bottom-tab--disabled"
+          aria-disabled="true"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</mat-icon>
+          <span class="bottom-tab__label">{{ item.shortLabel }}</span>
+        </button>
+      }
+    }
+  </nav>
 </div>

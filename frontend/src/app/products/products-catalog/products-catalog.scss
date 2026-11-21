@@ -1,9 +1,25 @@
+.search-sticky-wrapper {
+  position: sticky;
+  top: calc(58px + var(--nf-safe-top));
+  z-index: 20;
+  padding: 6px 0 2px;
+  background-color: rgb(255 255 255 / 96%);
+  backdrop-filter: blur(8px);
+
+  @media (min-width: 768px) {
+    position: static;
+    padding: 0;
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+}
+
 .search-field {
   display: flex;
   align-items: center;
   gap: 8px;
   height: 48px;
-  padding: 0 12px 0 16px;
+  padding: 0 8px 0 14px;
   border-radius: 10px;
   background-color: var(--nf-input-bg);
   color: var(--nf-input-text);
@@ -51,8 +67,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 9999px;
   background: transparent;
@@ -74,36 +90,53 @@
 .macro-summary-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
+  gap: 4px;
+  padding: 12px 14px;
   border: 1.5px solid var(--nf-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background-color: var(--nf-surface);
+
+  @media (min-width: 640px) {
+    gap: 6px;
+    padding: 14px 16px;
+  }
 }
 
 .macro-summary-card__label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--nf-text-secondary);
+
+  @media (min-width: 640px) {
+    font-size: 13px;
+  }
 }
 
 .macro-summary-card__value {
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 700;
   color: var(--nf-text-secondary);
+
+  @media (min-width: 640px) {
+    font-size: 22px;
+  }
 }
 
 .macro-summary-card__unit {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--nf-muted);
+
+  @media (min-width: 640px) {
+    font-size: 14px;
+  }
 }
 
 .action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
+  min-height: 44px;
   padding: 0 18px;
   border: 0;
   border-radius: 10px;

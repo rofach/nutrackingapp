@@ -50,9 +50,10 @@ export interface Product {
 
 ## 4. Angular Architecture (v22)
 
-- **Shell Layout**: `App` (`src/app/app.ts`) with NutriFlow sidebar navigation matching Figma `Dashboard` (`297:2592`) and `<router-outlet />`.
+- **Shell Layout**: `App` (`src/app/app.ts`) adaptive shell — desktop NutriFlow sidebar (`md+`, matching Figma `Dashboard` `297:2592`) and mobile compact top bar + fixed bottom navigation bar (`< md`) with `env(safe-area-inset-*)` support for future Capacitor/APK packaging.
+- **API Configuration**: `API_BASE_URL` `InjectionToken` (`src/app/core/api-config.ts`, defaults to `''` for dev proxy, configurable for mobile APK builds).
 - **Route**: `/products` (default redirect `"" -> "products"`, lazy-loaded feature route).
-- **Service**: `ProductService` (`src/app/products/product.service.ts`) using `@Service()`, `inject(HttpClient)`, and `HttpParams`.
+- **Service**: `ProductService` (`src/app/products/product.ts`) using `@Service()`, `inject(HttpClient)`, `inject(API_BASE_URL)`, and `HttpParams`.
 - **Feature Component**: `ProductsCatalog` (`src/app/products/products-catalog/products-catalog.ts`) using Signals, `FormControl`, RxJS `debounceTime(300)` + `distinctUntilChanged()` + `switchMap()`, Angular Material (`MatIconModule`, `MatProgressBarModule`, `MatProgressSpinnerModule`, `MatButtonModule`), and Tailwind CSS v4.
 - **Card Component**: `ProductCard` (`src/app/products/product-card/product-card.ts`) using `input.required<Product>()`, `input<boolean>(false)` for selected state, and `output<Product>()`.
 
