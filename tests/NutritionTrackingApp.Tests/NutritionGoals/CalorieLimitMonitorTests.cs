@@ -12,7 +12,7 @@ public class CalorieLimitMonitorTests
 
     public CalorieLimitMonitorTests()
     {
-        _monitor = new CalorieLimitMonitor();
+        _monitor = new CalorieLimitMonitor(new EvaluateCalorieLimitDtoValidator());
     }
 
     [Theory]

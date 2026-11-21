@@ -10,10 +10,14 @@ namespace NutritionTrackingApp.Api.Controllers;
 public class NutritionGoalsController : ControllerBase
 {
     private readonly INutritionGoalService _nutritionGoalService;
+    private readonly ICalorieLimitMonitor _calorieLimitMonitor;
 
-    public NutritionGoalsController(INutritionGoalService nutritionGoalService)
+    public NutritionGoalsController(
+        INutritionGoalService nutritionGoalService,
+        ICalorieLimitMonitor calorieLimitMonitor)
     {
         _nutritionGoalService = nutritionGoalService;
+        _calorieLimitMonitor = calorieLimitMonitor;
     }
 
     [HttpPost("calculate")]
@@ -24,6 +28,15 @@ public class NutritionGoalsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _nutritionGoalService.CalculateGoalsAsync(dto, cancellationToken);
+        return result.ToActionResult();
+    }
+
+    [HttpPost("calorie-limit/evaluate")]
+    [ProducesResponseType(typeof(CalorieLimitStatusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public ActionResult<CalorieLimitStatusDto> EvaluateCalorieLimit([FromBody] EvaluateCalorieLimitDto dto)
+    {
+        var result = _calorieLimitMonitor.Evaluate(dto);
         return result.ToActionResult();
     }
 }
