@@ -1,4 +1,5 @@
 using FluentValidation;
+using FluentValidation.Results;
 using NutritionTrackingApp.Application.DTOs.NutritionGoals;
 using NutritionTrackingApp.Domain.Common;
 using NutritionTrackingApp.Domain.Enums;
@@ -27,17 +28,12 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
         var validationResult = _validator.Validate(dto);
         if (!validationResult.IsValid)
         {
-            var firstError = validationResult.Errors[0];
-            var errorCode = !string.IsNullOrWhiteSpace(firstError.ErrorCode)
-                ? firstError.ErrorCode
-                : firstError.PropertyName;
-
-            return Result.Failure<CalorieLimitStatusDto>(Error.Validation(errorCode, firstError.ErrorMessage));
+            return Result.Failure<CalorieLimitStatusDto>(MapValidationError(validationResult));
         }
 
         var status = DetermineStatus(dto.ConsumedCalories, dto.DailyLimitCalories);
-        var percentageUsed = Math.Round((dto.ConsumedCalories / dto.DailyLimitCalories) * 100.0, RoundingPrecision);
-        var exceededBy = Math.Round(Math.Max(0.0, dto.ConsumedCalories - dto.DailyLimitCalories), RoundingPrecision);
+        var percentageUsed = CalculatePercentageUsed(dto.ConsumedCalories, dto.DailyLimitCalories);
+        var exceededBy = CalculateExceededBy(dto.ConsumedCalories, dto.DailyLimitCalories);
 
         return Result.Success(new CalorieLimitStatusDto(
             status,
@@ -45,6 +41,16 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
             dto.DailyLimitCalories,
             percentageUsed,
             exceededBy));
+    }
+
+    private static Error MapValidationError(ValidationResult validationResult)
+    {
+        var firstError = validationResult.Errors[0];
+        var errorCode = !string.IsNullOrWhiteSpace(firstError.ErrorCode)
+            ? firstError.ErrorCode
+            : firstError.PropertyName;
+
+        return Error.Validation(errorCode, firstError.ErrorMessage);
     }
 
     private static CalorieLimitStatus DetermineStatus(double consumedCalories, double dailyLimitCalories)
@@ -61,4 +67,10 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
 
         return CalorieLimitStatus.Normal;
     }
+
+    private static double CalculatePercentageUsed(double consumedCalories, double dailyLimitCalories) =>
+        Math.Round((consumedCalories / dailyLimitCalories) * 100.0, RoundingPrecision);
+
+    private static double CalculateExceededBy(double consumedCalories, double dailyLimitCalories) =>
+        Math.Round(Math.Max(0.0, consumedCalories - dailyLimitCalories), RoundingPrecision);
 }
