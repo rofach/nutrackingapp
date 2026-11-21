@@ -45,3 +45,31 @@ public class ProductRepository : IProductRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 }
+
+public class FoodDiaryRepository : IFoodDiaryRepository
+{
+    private readonly NutritionDbContext _context;
+
+    public FoodDiaryRepository(NutritionDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<FoodDiaryEntry?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _context.FoodDiaryEntries.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+    }
+
+    public async Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
+    {
+        await _context.FoodDiaryEntries.AddAsync(entry, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+        return entry;
+    }
+
+    public async Task DeleteAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
+    {
+        _context.FoodDiaryEntries.Remove(entry);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+}

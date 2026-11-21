@@ -9,3 +9,10 @@ public interface IProductRepository
     Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default);
     Task DeleteAsync(Product product, CancellationToken cancellationToken = default);
 }
+
+public interface IFoodDiaryRepository
+{
+    Task<FoodDiaryEntry?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default);
+    Task DeleteAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default);
+}
