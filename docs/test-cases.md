@@ -9,6 +9,7 @@
 | **NTA-58** | `[API] Логування прийомів їжі у щоденник харчування` | Backend (`Application`, `Infrastructure`, `Api`) | **Реалізовано** (`FoodDiaryService`, `CreateFoodDiaryEntryDtoValidator`), масштабування БЖВ, перевірка викликів репозиторію (`Moq`) |
 | **NTA-59** | `[API] Контроль перевищення добового ліміту калорій (TDD)` | Backend (`Application`, `Api`) | **Реалізовано за TDD** (`CalorieLimitMonitor`, `EvaluateCalorieLimitDtoValidator`, 2 цикли Red → Green → Refactor) |
 | **NTA-60** | `[Front] Відображення каталогу продуктів із живим пошуком` | Frontend (`Angular`) | Стани UI (пошук, порожній стан, помилка API) |
+| **NTA-78** | `[Test] Інтеграційні тести репозиторіїв та наскрізний сценарій БД` | Backend (`Application`, `Infrastructure`) | **Реалізовано** (`RepositoryIntegrationTests`, `FoodDiaryEndToEndIntegrationTests`, ізольована InMemory БД) |
 
 ---
 
@@ -72,6 +73,11 @@
 | **TC-18** | NTA-59 | `DailyLimitCalories = 2000`, `ConsumedCalories = 2000.1` (`> 100%`) та `2001` (`100.05%`) | Викликати `POST /api/v1/nutrition-goals/calorie-limit/evaluate` | `200 OK`; статус `Exceeded` з величиною перевищення `0.1` та `1.0` ккал відповідно | Граничний |
 | **TC-19** | NTA-59 | `DailyLimitCalories = 0`, `-100`, `-500` (`<= 0`) або `ConsumedCalories = -0.1`, `-1` (`< 0`) | Викликати `POST /api/v1/nutrition-goals/calorie-limit/evaluate` | `400 Bad Request`; `Result.IsFailure == true`, `Error.Validation`; для `limit <= 0` — `InvalidDailyLimit` (`"Ліміт повинен бути більше нуля"`) | Негативний |
 | **TC-20** | NTA-60 | Відкрита сторінка каталогу продуктів в Angular; користувач вводить `"неіснуючий_продукт"` у поле пошуку | Зачекати `300 ms` debounce після введення запиту | Виконано 1 HTTP-запит `GET /api/v1/products?searchTerm=...`; на UI відображається стан порожнього результату (без крашу компонента) | Негативний / UI |
+| **TC-21** | NTA-78 | Ізольована EF Core In-Memory БД (`Guid.NewGuid().ToString()`); новий `Product` (`"Куряче філе"`, `165 ккал`) | Викликати `ProductRepository.AddAsync` та прочитати з `NutritionDbContext` через `AsNoTracking()` | Запис фізично збережено в БД із усіма полями калорій та БЖВ (`AddAsync_PersistsProductAndCanBeReadFromDatabase`) | Інтеграційний |
+| **TC-22** | NTA-78 | У БД збережено продукт `"Сир кисломолочний 5%"` (`121 ккал`, `5 г жиру`) | Змінити поля на `"Сир кисломолочний 9%"` (`157 ккал`, `9 г жиру`) і викликати `ProductRepository.UpdateAsync` | Оновлені дані та мітка часу `UpdatedAt` збережені в БД (`UpdateAsync_ModifiesProductFieldsAndPersistsChangesInDatabase`) | Інтеграційний |
+| **TC-23** | NTA-78 | У БД збережено запис щоденника `FoodDiaryEntry` (`"Вівсянка"`, `100 г`) | Викликати `FoodDiaryRepository.DeleteAsync` та перевірити наявність у `NutritionDbContext` | Запис видалено з БД, повторний запит повертає `null` (`DeleteAsync_RemovesEntitySoItIsNoLongerInDatabase`) | Інтеграційний |
+| **TC-24** | NTA-78 | У БД є декілька продуктів та записів щоденника за різні дати й прийоми їжі | Викликати `ProductRepository.GetAllAsync("ЯБЛУК")` та `FoodDiaryRepository.GetByDateRangeAsync(from, to)` | Регістронезалежна фільтрація та алфавітне сортування продуктів; вибірка записів за період із сортуванням за `Date` та `MealType` (`GetAllAsync_WithSearchTerm_...`, `GetByDateRangeAsync_...`) | Інтеграційний |
+| **TC-25** | NTA-78 | Реальні `ProductService`, `FoodDiaryService`, валідатори `FluentValidation`, репозиторії та In-Memory `NutritionDbContext` (без моків) | Створити продукт (`165 ккал / 100 г`) → залогувати прийом їжі (`200 г`) → перевірити запис у БД → видалити запис через сервіс → перевірити БД | Пропорційно розраховано й збережено в БД `330.0 ккал`, `62.0 г білка`, `7.2 г жиру`, `0.0 г вуглеводів`; після видалення запис відсутній у БД (`FullScenario_CreateProduct_LogMeal_VerifyScaledNutrientsInDb_DeleteEntry_VerifyRemovedFromDb`) | Наскрізний (E2E Integration) |
 
 ---
 
@@ -80,7 +86,8 @@
 | Історія Jira | Тест-кейси | Тестові файли (`tests/NutritionTrackingApp.Tests/`) | Тип тестів | Статус реалізації |
 | :--- | :--- | :--- | :--- | :--- |
 | **NTA-56** *(+ NTA-76)* | `TC-01` – `TC-05` | `NutritionGoalServiceTests.cs`, `CalculateNutritionGoalDtoValidatorTests.cs` | Unit + Parametrized (`[Theory]`) | Реалізовано |
-| **NTA-57** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести — окрема історія) |
-| **NTA-58** | `TC-12` – `TC-15` | `FoodDiary/FoodDiaryServiceTests.cs`, `FoodDiary/FoodDiaryControllerTests.cs`, `FoodDiary/CreateFoodDiaryEntryDtoValidatorTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести БД — Завдання 4) |
+| **NTA-57** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerTests.cs` | Unit (`Moq`) | Реалізовано |
+| **NTA-58** | `TC-12` – `TC-15` | `FoodDiary/FoodDiaryServiceTests.cs`, `FoodDiary/FoodDiaryControllerTests.cs`, `FoodDiary/CreateFoodDiaryEntryDtoValidatorTests.cs` | Unit (`Moq`) | Реалізовано |
 | **NTA-59** | `TC-16` – `TC-19` | `NutritionGoals/CalorieLimitMonitorTests.cs` | TDD (Unit + Boundary) | Реалізовано (TDD — 2 цикли Red → Green → Refactor, 23 тести) |
 | **NTA-60** | `TC-20` | `*.spec.ts` (Angular Jasmine/Karma або Jest) | Frontend Component Test | Заплановано |
+| **NTA-78** *(NTA-57, NTA-58)* | `TC-21` – `TC-25` | `Integration/RepositoryIntegrationTests.cs` (`AddAsync_PersistsProductAndCanBeReadFromDatabase`, `UpdateAsync_ModifiesProductFieldsAndPersistsChangesInDatabase`, `DeleteAsync_RemovesEntitySoItIsNoLongerInDatabase`, `GetAllAsync_WithSearchTerm_FiltersCaseInsensitivelyAndSortsAlphabetically`, `GetByDateRangeAsync_FiltersEntriesByPeriodAndSortsByDateThenMealType`), `Integration/FoodDiaryEndToEndIntegrationTests.cs` (`FullScenario_CreateProduct_LogMeal_VerifyScaledNutrientsInDb_DeleteEntry_VerifyRemovedFromDb`) | Integration + End-to-End (EF Core InMemory, без моків) | Реалізовано |
