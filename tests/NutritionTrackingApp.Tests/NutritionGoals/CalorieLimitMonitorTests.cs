@@ -1,7 +1,9 @@
+using Moq;
 using NutritionTrackingApp.Application.DTOs.NutritionGoals;
 using NutritionTrackingApp.Application.Services.NutritionGoals;
 using NutritionTrackingApp.Domain.Common;
 using NutritionTrackingApp.Domain.Enums;
+using NutritionTrackingApp.Domain.Interfaces;
 
 namespace NutritionTrackingApp.Tests.NutritionGoals;
 
@@ -12,7 +14,12 @@ public class CalorieLimitMonitorTests
 
     public CalorieLimitMonitorTests()
     {
-        _monitor = new CalorieLimitMonitor(new EvaluateCalorieLimitDtoValidator());
+        var notifierMock = new Mock<ICalorieAlertNotifier>();
+        notifierMock
+            .Setup(n => n.Notify(It.IsAny<CalorieLimitAlert>()))
+            .Returns(new CalorieAlertNotificationResult(true, "Alert sent"));
+
+        _monitor = new CalorieLimitMonitor(new EvaluateCalorieLimitDtoValidator(), notifierMock.Object);
     }
 
     [Theory]

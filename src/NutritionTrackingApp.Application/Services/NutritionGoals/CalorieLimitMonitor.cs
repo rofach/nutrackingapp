@@ -3,6 +3,7 @@ using FluentValidation.Results;
 using NutritionTrackingApp.Application.DTOs.NutritionGoals;
 using NutritionTrackingApp.Domain.Common;
 using NutritionTrackingApp.Domain.Enums;
+using NutritionTrackingApp.Domain.Interfaces;
 
 namespace NutritionTrackingApp.Application.Services.NutritionGoals;
 
@@ -17,10 +18,14 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
     private const int RoundingPrecision = 2;
 
     private readonly IValidator<EvaluateCalorieLimitDto> _validator;
+    private readonly ICalorieAlertNotifier _alertNotifier;
 
-    public CalorieLimitMonitor(IValidator<EvaluateCalorieLimitDto> validator)
+    public CalorieLimitMonitor(
+        IValidator<EvaluateCalorieLimitDto> validator,
+        ICalorieAlertNotifier alertNotifier)
     {
-        _validator = validator;
+        _validator = validator ?? throw new ArgumentNullException(nameof(validator));
+        _alertNotifier = alertNotifier ?? throw new ArgumentNullException(nameof(alertNotifier));
     }
 
     public Result<CalorieLimitStatusDto> Evaluate(EvaluateCalorieLimitDto dto)

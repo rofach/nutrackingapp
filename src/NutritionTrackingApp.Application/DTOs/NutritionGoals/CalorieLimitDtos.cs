@@ -4,7 +4,8 @@ namespace NutritionTrackingApp.Application.DTOs.NutritionGoals;
 
 public record EvaluateCalorieLimitDto(
     double ConsumedCalories,
-    double DailyLimitCalories
+    double DailyLimitCalories,
+    DateOnly? Date = null
 );
 
 public record CalorieLimitStatusDto(
@@ -12,5 +13,7 @@ public record CalorieLimitStatusDto(
     double ConsumedCalories,
     double DailyLimitCalories,
     double PercentageUsed,
-    double ExceededByCalories
+    double ExceededByCalories,
+    bool AlertSent = false,
+    string? AlertMessage = null
 );
