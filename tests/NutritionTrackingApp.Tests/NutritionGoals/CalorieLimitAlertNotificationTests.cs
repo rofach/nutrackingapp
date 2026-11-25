@@ -115,6 +115,15 @@ public sealed class CalorieLimitAlertNotificationTests
     }
 
     [Fact]
+    public void Evaluate_WhenDtoIsNull_ReturnsValidationFailureAndNeverCallsNotifier()
+    {
+        var result = _sut.Evaluate(null!);
+
+        Assert.True(result.IsFailure);
+        _notifierMock.Verify(n => n.Notify(It.IsAny<CalorieLimitAlert>()), Times.Never);
+    }
+
+    [Fact]
     public void Evaluate_WhenAlertAlreadySentForDate_DoesNotNotifyAgainOnSameDay()
     {
         var firstEntry = new EvaluateCalorieLimitDto(1600.0, DefaultDailyLimit, TestDate);
@@ -187,19 +196,50 @@ public sealed class CalorieLimitAlertNotificationTests
     }
 
     [Fact]
+    public void Evaluate_WhenIntakeTransitionsFromNormalToWarningOnSameDay_CallsNotifierOnce()
+    {
+        var normalResult = _sut.Evaluate(new EvaluateCalorieLimitDto(1500.0, DefaultDailyLimit, TestDate));
+        var warningResult = _sut.Evaluate(new EvaluateCalorieLimitDto(1600.0, DefaultDailyLimit, TestDate));
+
+        Assert.True(normalResult.IsSuccess);
+        Assert.False(normalResult.Value.AlertSent);
+        Assert.True(warningResult.IsSuccess);
+        Assert.Equal(CalorieLimitStatus.Warning, warningResult.Value.Status);
+        Assert.True(warningResult.Value.AlertSent);
+        _notifierMock.Verify(n => n.Notify(It.IsAny<CalorieLimitAlert>()), Times.Once);
+    }
+
+    [Fact]
+    public void Evaluate_AtExactEightyPercentOfNonMultipleOfFiveLimit_TriggersWarningAndNotifiesOnce()
+    {
+        var dto = new EvaluateCalorieLimitDto(1332.8, 1666.0, TestDate);
+
+        var result = _sut.Evaluate(dto);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(CalorieLimitStatus.Warning, result.Value.Status);
+        Assert.Equal(80.0, result.Value.PercentageUsed);
+        Assert.True(result.Value.AlertSent);
+        _notifierMock.Verify(n => n.Notify(It.IsAny<CalorieLimitAlert>()), Times.Once);
+    }
+
+    [Fact]
     public void Evaluate_WithStubThrowingException_HandlesErrorGracefullyAndPreservesDomainStatus()
     {
         var stub = new ThrowingAlertNotifierStub(new InvalidOperationException("Notification gateway unreachable"));
         var monitor = new CalorieLimitMonitor(new EvaluateCalorieLimitDtoValidator(), stub);
 
-        var result = monitor.Evaluate(new EvaluateCalorieLimitDto(1600.0, DefaultDailyLimit, TestDate));
+        var firstResult = monitor.Evaluate(new EvaluateCalorieLimitDto(1600.0, DefaultDailyLimit, TestDate));
+        var retryResult = monitor.Evaluate(new EvaluateCalorieLimitDto(1700.0, DefaultDailyLimit, TestDate));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(CalorieLimitStatus.Warning, result.Value.Status);
-        Assert.Equal(80.0, result.Value.PercentageUsed);
-        Assert.Equal(0.0, result.Value.ExceededByCalories);
-        Assert.False(result.Value.AlertSent);
-        Assert.Equal("Alert notification delivery failed.", result.Value.AlertMessage);
+        Assert.True(firstResult.IsSuccess);
+        Assert.Equal(CalorieLimitStatus.Warning, firstResult.Value.Status);
+        Assert.Equal(80.0, firstResult.Value.PercentageUsed);
+        Assert.Equal(0.0, firstResult.Value.ExceededByCalories);
+        Assert.False(firstResult.Value.AlertSent);
+        Assert.Equal("Alert notification delivery failed.", firstResult.Value.AlertMessage);
+        Assert.True(retryResult.IsSuccess);
+        Assert.Equal(2, stub.CallCount);
     }
 
     private sealed class PredefinedResponseAlertNotifierStub : ICalorieAlertNotifier
@@ -224,11 +264,17 @@ public sealed class CalorieLimitAlertNotificationTests
     {
         private readonly Exception _exceptionToThrow;
 
+        public int CallCount { get; private set; }
+
         public ThrowingAlertNotifierStub(Exception exceptionToThrow)
         {
             _exceptionToThrow = exceptionToThrow;
         }
 
-        public CalorieAlertNotificationResult Notify(CalorieLimitAlert alert) => throw _exceptionToThrow;
+        public CalorieAlertNotificationResult Notify(CalorieLimitAlert alert)
+        {
+            CallCount++;
+            throw _exceptionToThrow;
+        }
     }
 }

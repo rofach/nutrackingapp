@@ -13,9 +13,9 @@ public interface ICalorieLimitMonitor
     Result<CalorieLimitStatusDto> Evaluate(EvaluateCalorieLimitDto dto);
 }
 
-public class CalorieLimitMonitor : ICalorieLimitMonitor
+public sealed class CalorieLimitMonitor : ICalorieLimitMonitor
 {
-    private const double WarningThreshold = 0.8;
+    private const decimal WarningThreshold = 0.8m;
     private const int RoundingPrecision = 2;
     private const string AlertDeliveryFailedMessage = "Alert notification delivery failed.";
 
@@ -33,6 +33,12 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
 
     public Result<CalorieLimitStatusDto> Evaluate(EvaluateCalorieLimitDto dto)
     {
+        if (dto is null)
+        {
+            return Result.Failure<CalorieLimitStatusDto>(
+                Error.Validation("Body", "Request body cannot be null."));
+        }
+
         var validationResult = _validator.Validate(dto);
         if (!validationResult.IsValid)
         {
@@ -70,7 +76,7 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
         double percentageUsed,
         double exceededBy)
     {
-        if (status == CalorieLimitStatus.Normal || _notifiedDates.ContainsKey(date))
+        if (status == CalorieLimitStatus.Normal || !_notifiedDates.TryAdd(date, 0))
         {
             return (false, null);
         }
@@ -88,14 +94,15 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
             var response = _alertNotifier.Notify(alert);
             if (response is { IsSent: true })
             {
-                _notifiedDates.TryAdd(date, 0);
                 return (true, response.Message);
             }
 
+            _notifiedDates.TryRemove(date, out _);
             return (false, response?.Message);
         }
         catch (Exception)
         {
+            _notifiedDates.TryRemove(date, out _);
             return (false, AlertDeliveryFailedMessage);
         }
     }
@@ -117,7 +124,7 @@ public class CalorieLimitMonitor : ICalorieLimitMonitor
             return CalorieLimitStatus.Exceeded;
         }
 
-        if (consumedCalories >= dailyLimitCalories * WarningThreshold)
+        if ((decimal)consumedCalories >= (decimal)dailyLimitCalories * WarningThreshold)
         {
             return CalorieLimitStatus.Warning;
         }
