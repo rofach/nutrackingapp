@@ -89,5 +89,5 @@
 | **NTA-57** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести — окрема історія) |
 | **NTA-58** | `TC-12` – `TC-15` | `FoodDiary/FoodDiaryServiceTests.cs`, `FoodDiary/FoodDiaryControllerTests.cs`, `FoodDiary/CreateFoodDiaryEntryDtoValidatorTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести БД — Завдання 4) |
 | **NTA-59** | `TC-16` – `TC-19` | `NutritionGoals/CalorieLimitMonitorTests.cs` | TDD (Unit + Boundary) | Реалізовано (TDD — 2 цикли Red → Green → Refactor, 23 тести) |
-| **NTA-77** | `TC-21` – `TC-25` | `NutritionGoals/CalorieLimitAlertNotificationTests.cs` | TDD (Mock + Stub) | У процесі (TDD — Red → Green → Refactor) |
+| **NTA-77** | `TC-21` – `TC-25` | `NutritionGoals/CalorieLimitAlertNotificationTests.cs` | TDD (Mock + Stub) | Реалізовано (TDD — Red → Green → Refactor, 13 тестів) |
 | **NTA-60** | `TC-20` | `*.spec.ts` (Angular Jasmine/Karma або Jest) | Frontend Component Test | Заплановано |
