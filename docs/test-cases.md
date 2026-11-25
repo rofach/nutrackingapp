@@ -8,7 +8,6 @@
 | **NTA-57** | `[API] Каталог продуктів: валідація, пошук та отримання за ID` | Backend (`Application`, `Infrastructure`, `Api`) | **Реалізовано** (`ProductService`, `CreateProductDtoValidator`), unit-тести з моками (`Moq`) |
 | **NTA-58** | `[API] Логування прийомів їжі у щоденник харчування` | Backend (`Application`, `Infrastructure`, `Api`) | **Реалізовано** (`FoodDiaryService`, `CreateFoodDiaryEntryDtoValidator`), масштабування БЖВ, перевірка викликів репозиторію (`Moq`) |
 | **NTA-59** | `[API] Контроль перевищення добового ліміту калорій (TDD)` | Backend (`Application`, `Api`) | **Реалізовано за TDD** (`CalorieLimitMonitor`, `EvaluateCalorieLimitDtoValidator`, 2 цикли Red → Green → Refactor) |
-| **NTA-77** | `[QA/API] Тестові дублери mock і stub для сповіщень про ліміт калорій` | Backend (`Domain`, `Application`, `Infrastructure`, `Tests`) | **Реалізовано за TDD** (`ICalorieAlertNotifier`, дедуплікація 1 раз/день, mock (`Moq`) + stub тести) |
 | **NTA-60** | `[Front] Відображення каталогу продуктів із живим пошуком` | Frontend (`Angular`) | Стани UI (пошук, порожній стан, помилка API) |
 
 ---
@@ -72,11 +71,6 @@
 | **TC-17** | NTA-59 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1600` (`80.0%`) та окремо `ConsumedCalories = 2000` (`100.0%`) | Викликати `POST /api/v1/nutrition-goals/calorie-limit/evaluate` | `200 OK`; в обох граничних випадках статус `Warning`, `ExceededByCalories = 0` (`PercentageUsed = 80.0` на межі 80%) | Граничний |
 | **TC-18** | NTA-59 | `DailyLimitCalories = 2000`, `ConsumedCalories = 2000.1` (`> 100%`) та `2001` (`100.05%`) | Викликати `POST /api/v1/nutrition-goals/calorie-limit/evaluate` | `200 OK`; статус `Exceeded` з величиною перевищення `0.1` та `1.0` ккал відповідно | Граничний |
 | **TC-19** | NTA-59 | `DailyLimitCalories = 0`, `-100`, `-500` (`<= 0`) або `ConsumedCalories = -0.1`, `-1` (`< 0`) | Викликати `POST /api/v1/nutrition-goals/calorie-limit/evaluate` | `400 Bad Request`; `Result.IsFailure == true`, `Error.Validation`; для `limit <= 0` — `InvalidDailyLimit` (`"Ліміт повинен бути більше нуля"`) | Негативний |
-| **TC-21** | NTA-77 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1600` (`80.0%`), дата `2026-11-25` | Викликати `CalorieLimitMonitor.Evaluate` із `Mock<ICalorieAlertNotifier>` | `Status = Warning`, `AlertSent = true`; `Notify` викликано `Times.Once` | Позитивний / Mock |
-| **TC-22** | NTA-77 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1600` (`Warning`) та `2200` (`Exceeded`) | Перевірити аргументи виклику `Notify` через `It.Is<CalorieLimitAlert>(...)` | Усі поля (`Date`, `Status`, `ConsumedCalories`, `DailyLimitCalories`, `PercentageUsed`, `ExceededByCalories`) точно відповідають розрахунку | Позитивний / Mock |
-| **TC-23** | NTA-77 | `DailyLimitCalories = 2000`, `ConsumedCalories = 1500` (`< 80%`) або невалідні вхідні дані | Викликати `CalorieLimitMonitor.Evaluate` із `Mock<ICalorieAlertNotifier>` | `Notify` не викликається (`Times.Never`), `AlertSent = false` | Негативний / Mock |
-| **TC-24** | NTA-77 | Повторне перевищення (`>= 80%` / `> 100%`) у той самий день `2026-11-25`, а потім наступного дня `2026-11-26` | Викликати `Evaluate` двічі за `2026-11-25` та один раз за `2026-11-26` | У той самий день повторне сповіщення не надсилається (`Times.Never`), наступного дня надсилається знову (`Times.Once`) | Граничний / Mock |
-| **TC-25** | NTA-77 | Stub повертає заздалегідь задану відповідь (`IsSent = true/false` + повідомлення) або кидає виняток | Викликати `CalorieLimitMonitor.Evaluate` зі Stub-реалізацією `ICalorieAlertNotifier` | Сервіс коректно обробляє відповідь/виняток, повертає `Result.Success` із точним статусом та безпечним `AlertSent`/`AlertMessage` | Негативний / Stub |
 | **TC-20** | NTA-60 | Відкрита сторінка каталогу продуктів в Angular; користувач вводить `"неіснуючий_продукт"` у поле пошуку | Зачекати `300 ms` debounce після введення запиту | Виконано 1 HTTP-запит `GET /api/v1/products?searchTerm=...`; на UI відображається стан порожнього результату (без крашу компонента) | Негативний / UI |
 
 ---
@@ -89,5 +83,4 @@
 | **NTA-57** | `TC-06` – `TC-11` | `Products/ProductServiceTests.cs`, `Products/ProductsControllerTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести — окрема історія) |
 | **NTA-58** | `TC-12` – `TC-15` | `FoodDiary/FoodDiaryServiceTests.cs`, `FoodDiary/FoodDiaryControllerTests.cs`, `FoodDiary/CreateFoodDiaryEntryDtoValidatorTests.cs` | Unit (`Moq`) | Реалізовано (інтеграційні тести БД — Завдання 4) |
 | **NTA-59** | `TC-16` – `TC-19` | `NutritionGoals/CalorieLimitMonitorTests.cs` | TDD (Unit + Boundary) | Реалізовано (TDD — 2 цикли Red → Green → Refactor, 23 тести) |
-| **NTA-77** | `TC-21` – `TC-25` | `NutritionGoals/CalorieLimitAlertNotificationTests.cs` | TDD (Mock + Stub) | Реалізовано (TDD — Red → Green → Refactor, 16 тестів) |
 | **NTA-60** | `TC-20` | `*.spec.ts` (Angular Jasmine/Karma або Jest) | Frontend Component Test | Заплановано |
