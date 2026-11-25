@@ -8,13 +8,13 @@ using NutritionTrackingApp.Infrastructure.Repositories;
 
 namespace NutritionTrackingApp.Tests.Integration;
 
-public class FoodDiaryEndToEndIntegrationTests : IDisposable
+public class FoodDiaryIntegrationTests : IDisposable
 {
     private readonly NutritionDbContext _context;
     private readonly ProductService _productService;
     private readonly FoodDiaryService _foodDiaryService;
 
-    public FoodDiaryEndToEndIntegrationTests()
+    public FoodDiaryIntegrationTests()
     {
         var options = new DbContextOptionsBuilder<NutritionDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
