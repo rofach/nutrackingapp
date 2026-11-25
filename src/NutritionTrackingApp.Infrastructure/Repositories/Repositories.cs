@@ -39,6 +39,14 @@ public class ProductRepository : IProductRepository
         return product;
     }
 
+    public async Task<Product> UpdateAsync(Product product, CancellationToken cancellationToken = default)
+    {
+        product.UpdatedAt = DateTime.UtcNow;
+        _context.Products.Update(product);
+        await _context.SaveChangesAsync(cancellationToken);
+        return product;
+    }
+
     public async Task DeleteAsync(Product product, CancellationToken cancellationToken = default)
     {
         _context.Products.Remove(product);
@@ -60,9 +68,27 @@ public class FoodDiaryRepository : IFoodDiaryRepository
         return await _context.FoodDiaryEntries.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<FoodDiaryEntry>> GetByDateRangeAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        return await _context.FoodDiaryEntries
+            .AsNoTracking()
+            .Where(e => e.Date >= from && e.Date <= to)
+            .OrderBy(e => e.Date)
+            .ThenBy(e => e.MealType)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
     {
         await _context.FoodDiaryEntries.AddAsync(entry, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+        return entry;
+    }
+
+    public async Task<FoodDiaryEntry> UpdateAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
+    {
+        entry.UpdatedAt = DateTime.UtcNow;
+        _context.FoodDiaryEntries.Update(entry);
         await _context.SaveChangesAsync(cancellationToken);
         return entry;
     }
