@@ -3,10 +3,10 @@
 This project follows the **Conventional Commits** standard in a concise format:
 
 ```text
-<type>: <short description> (NUT-X)
+<type>: <short description> (NTA-X)
 ```
 
-Keep descriptions short, imperative, lowercase, and without a trailing period. Include the uppercase Jira issue key (e.g., `(NUT-4)`) when working on a tracked story or task.
+Keep descriptions short, imperative, lowercase, and without a trailing period. Include the uppercase Jira issue key (e.g., `(NTA-59)`) when working on a tracked story or task.
 
 ---
 
@@ -38,9 +38,9 @@ Keep descriptions short, imperative, lowercase, and without a trailing period. I
    - Write "fix", not "fixed" or "fixes".
 
 3. **Scope (Optional)**:
-   You may include an optional scope in parentheses if it clarifies the module:
+   You may include an optional generic module scope in parentheses if it clarifies the area (do NOT use framework names like `angular` in commit messages or scopes):
    - `feat(api): add products search controller`
-   - `feat(angular): add water log card component`
+   - `feat(frontend): add water log card component`
    - `fix(domain): validate user height bounds`
    - `docs(specs): update food diary contract`
 
@@ -52,20 +52,20 @@ Keep descriptions short, imperative, lowercase, and without a trailing period. I
 ## 3. Jira Keys, Branches, and Pull Requests
 
 1. **Jira Key in Commits**:
-   - Append the uppercase Jira key in parentheses at the end of the subject line: `<type>: <short description> (NUT-X)` (or `<type>(scope): <short description> (NUT-X)`).
-   - Always keep the key uppercase with a hyphen (`NUT-4`, not `nut-4`) so GitHub/Jira links it automatically, and keep the full header under **72 characters**.
+   - Append the uppercase Jira key in parentheses at the end of the subject line: `<type>: <short description> (NTA-X)` (or `<type>(scope): <short description> (NTA-X)`).
+   - Always keep the key uppercase with a hyphen (`NTA-59`, not `nta-59`) so GitHub/Jira links it automatically, and keep the full header under **72 characters**.
    - For **TDD cycles**, create separate commits per stage:
-     - Red: `test: add failing boundary tests for calorie limit (NUT-4)`
-     - Green: `feat: implement calorie limit monitor (NUT-4)` (or `fix: reject non-positive daily limit (NUT-4)`)
-     - Refactor: `refactor: extract warning threshold constant (NUT-4)`
+     - Red: `test: add failing boundary tests for calorie limit (NTA-59)`
+     - Green: `feat: implement calorie limit monitor (NTA-59)` (or `fix: reject non-positive daily limit (NTA-59)`)
+     - Refactor: `refactor: extract warning threshold constant (NTA-59)`
 
 2. **Branch Naming**:
    - Format: `<type>/<JIRA-KEY>-short-description`
-   - Examples: `feat/NUT-4-calorie-limit`, `test/NUT-1-goal-tests`, `docs/NUT-2-test-cases`
+   - Examples: `feat/NTA-59-calorie-limit`, `test/NTA-56-goal-tests`, `docs/NTA-61-test-cases`
 
 3. **Pull Requests**:
-   - **PR Title**: Use the same `<type>: <short description> (NUT-X)` format as commit messages so Jira links the PR automatically.
-   - **PR Description**: Briefly state the Jira key (`NUT-X`), covered test cases (`TC-xx`) or changes made, and test results (`dotnet test`; for TDD stories, include Red/Green run outputs).
+   - **PR Title**: Use the same `<type>: <short description> (NTA-X)` format as commit messages so Jira links the PR automatically.
+   - **PR Description**: Briefly state the Jira key (`NTA-X`), covered test cases (`TC-xx`) or changes made, and test results (`dotnet test`; for TDD stories, include Red/Green run outputs).
    - **Merge Strategy for TDD**: Use **Create a merge commit** (or **Rebase and merge**) instead of **Squash and merge**, so the `test:` → `feat:`/`fix:` → `refactor:` commit history stays intact in `main`.
 
 ---
@@ -74,18 +74,18 @@ Keep descriptions short, imperative, lowercase, and without a trailing period. I
 
 ```bash
 # New feature
-git commit -m "feat: add mifflin-st jeor calorie calculation (NUT-1)"
+git commit -m "feat: add mifflin-st jeor calorie calculation (NTA-56)"
 
 # Bug fix
-git commit -m "fix: prevent division by zero in water progress (NUT-3)"
+git commit -m "fix: prevent division by zero in water progress (NTA-62)"
 
 # Documentation / Specs
 git commit -m "docs: add jira and pr conventions to commit rules"
 
 # Tests
-git commit -m "test: add unit tests for product service (NUT-2)"
+git commit -m "test: add unit tests for product service (NTA-57)"
 
 # Configuration / Packages
-git commit -m "chore: configure cors for angular client"
+git commit -m "chore: configure cors for frontend client"
 ```
 

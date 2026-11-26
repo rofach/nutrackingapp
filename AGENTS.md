@@ -57,20 +57,23 @@ NutritionTrackingApp/
   - [`specs/01-products-catalog.md`](./specs/01-products-catalog.md) — Sample feature: Product catalog and search.
 - **Create Spec When Missing (`Spec First`)**: If no spec exists in `specs/` for a requested feature, create `specs/XX-feature-name.md` following the template in [`specs/README.md`](./specs/README.md) **before or alongside** implementing any feature code. Never implement a new feature without a corresponding spec file.
 - **Contract Adherence**: API routes, query parameters, HTTP status codes, and JSON schemas must strictly follow the specification files.
-- **Updating Specs & Test Cases**: If business logic or contracts change, update the corresponding file in `specs/` (and keep [`docs/test-cases.md`](./docs/test-cases.md) aligned when applicable).
+- **Updating Specs**: If business logic or contracts change, update the corresponding file in `specs/`.
+- **Do NOT Modify `docs/test-cases.md` Unasked**: Never edit, add entries to, or reorganize [`docs/test-cases.md`](./docs/test-cases.md) unless the user explicitly asks you to update test cases.
+- **No Frontend (Angular) Tests**: Do NOT write or generate unit/component/e2e tests (`*.spec.ts`) for the Angular frontend unless explicitly requested (pass `--skip-tests` when using Angular CLI generators).
+- **Strict Scope (No Unrequested Additions)**: Implement only what the user explicitly requested. Do NOT add extra endpoints, unrelated features, or unrelated refactoring. Minimal changes to shared code (DI, `ResultExtensions`, existing entities/configs) are allowed **only when strictly required** for the requested task to compile and work.
 
 ---
 
 ## 4. Git Commit Standards
 
 All commits, branches, and PR titles must follow **Conventional Commits** + Jira traceability as detailed in [`docs/git-commit-rules.md`](./docs/git-commit-rules.md):
-- **Format**: `<type>: <short description> (NUT-X)` (include uppercase Jira key when tied to a story/task).
-- **Style**: Imperative mood, lowercase description, no trailing period, under 72 chars.
+- **Format**: `<type>: <short description> (NTA-X)` (include uppercase Jira key when tied to a story/task).
+- **Style**: Imperative mood, lowercase description, no trailing period, under 72 chars. Do NOT mention `angular` in commit messages or scopes (use generic scopes like `frontend` or omit scope).
 - **Examples**:
-  - `feat: add water tracking endpoint (NUT-5)`
-  - `fix: correct bmr multiplier for female (NUT-1)`
-  - `docs: update food diary contract spec (NUT-3)`
-  - `test: add unit test for macro scaling (NUT-3)`
+  - `feat: add water tracking endpoint (NTA-62)`
+  - `fix: correct bmr multiplier for female (NTA-56)`
+  - `docs: update food diary contract spec (NTA-58)`
+  - `test: add unit test for macro scaling (NTA-58)`
 
 ---
 

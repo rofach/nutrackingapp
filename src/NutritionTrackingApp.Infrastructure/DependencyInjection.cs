@@ -6,6 +6,7 @@ using NutritionTrackingApp.Application.Products;
 using NutritionTrackingApp.Domain.Interfaces;
 using NutritionTrackingApp.Infrastructure.Data;
 using NutritionTrackingApp.Infrastructure.ExternalApis;
+using NutritionTrackingApp.Infrastructure.Notifications;
 using NutritionTrackingApp.Infrastructure.Repositories;
 
 namespace NutritionTrackingApp.Infrastructure;
@@ -23,6 +24,7 @@ public static class DependencyInjection
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IFoodDiaryRepository, FoodDiaryRepository>();
+        services.AddScoped<ICalorieAlertNotifier, LoggingCalorieAlertNotifier>();
 
         var externalOptions = new ExternalFoodApiOptions();
         configuration.GetSection(ExternalFoodApiOptions.SectionName).Bind(externalOptions);
