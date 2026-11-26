@@ -26,6 +26,20 @@ public class ProductsController : ControllerBase
         return result.ToActionResult();
     }
 
+    [HttpGet("search")]
+    [ProducesResponseType(typeof(IReadOnlyList<ProductDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<IReadOnlyList<ProductDto>>> SearchProducts(
+        [FromQuery] string? query,
+        CancellationToken cancellationToken)
+    {
+        var result = await _productService.SearchProductsAggregatedAsync(
+            new SearchProductsQueryDto(query ?? string.Empty),
+            cancellationToken);
+        return result.ToActionResult();
+    }
+
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -44,5 +58,16 @@ public class ProductsController : ControllerBase
     {
         var result = await _productService.CreateProductAsync(dto, cancellationToken);
         return result.ToCreatedAtActionResult(nameof(GetProductById), p => new { id = p.Id });
+    }
+
+    [HttpPost("import")]
+    [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ProductDto>> ImportExternalProduct(
+        [FromBody] ImportExternalProductDto dto,
+        CancellationToken cancellationToken)
+    {
+        var result = await _productService.ImportExternalProductAsync(dto, cancellationToken);
+        return result.ToActionResult();
     }
 }

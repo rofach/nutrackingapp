@@ -19,6 +19,16 @@ public class ProductRepository : IProductRepository
         return await _context.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
+    public async Task<Product?> GetByExternalIdAsync(string externalId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(externalId))
+            return null;
+
+        var normalized = externalId.Trim().ToLower();
+        return await _context.Products
+            .FirstOrDefaultAsync(p => p.ExternalId != null && p.ExternalId.ToLower() == normalized, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Product>> GetAllAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
     {
         var query = _context.Products.AsNoTracking().AsQueryable();

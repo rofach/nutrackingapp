@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NutritionTrackingApp.Application.Options;
+using NutritionTrackingApp.Application.Products;
 using NutritionTrackingApp.Domain.Interfaces;
 using NutritionTrackingApp.Infrastructure.Data;
+using NutritionTrackingApp.Infrastructure.ExternalApis;
 using NutritionTrackingApp.Infrastructure.Repositories;
 
 namespace NutritionTrackingApp.Infrastructure;
@@ -21,6 +24,31 @@ public static class DependencyInjection
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IFoodDiaryRepository, FoodDiaryRepository>();
 
+        var externalOptions = new ExternalFoodApiOptions();
+        configuration.GetSection(ExternalFoodApiOptions.SectionName).Bind(externalOptions);
+        externalOptions.TimeoutSeconds = Math.Clamp(externalOptions.TimeoutSeconds, 2, 3);
+        services.AddSingleton(externalOptions);
+
+        var timeout = TimeSpan.FromSeconds(externalOptions.TimeoutSeconds);
+
+        services.AddHttpClient<SpoonacularApiAdapter>(client =>
+        {
+            client.BaseAddress = new Uri(EnsureTrailingSlash(externalOptions.Spoonacular.BaseUrl));
+            client.Timeout = timeout;
+        });
+
+        services.AddHttpClient<OpenFoodFactsAdapter>(client =>
+        {
+            client.BaseAddress = new Uri(EnsureTrailingSlash(externalOptions.OpenFoodFacts.BaseUrl));
+            client.Timeout = timeout;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(externalOptions.OpenFoodFacts.UserAgent);
+        });
+
+        services.AddScoped<IFoodExternalAdapter, CompositeFoodExternalAdapter>();
+
         return services;
     }
+
+    private static string EnsureTrailingSlash(string url) =>
+        url.EndsWith('/') ? url : $"{url}/";
 }
