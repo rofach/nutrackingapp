@@ -1,4 +1,4 @@
-name: Tests & Coverage
+name: Tests
 
 on:
   push:
@@ -31,16 +31,5 @@ jobs:
       - name: Build solution
         run: dotnet build NutritionTrackingApp.sln --no-restore --configuration Release
 
-      - name: Run unit tests with coverage
-        run: >
-          dotnet test NutritionTrackingApp.sln
-          --no-build
-          --configuration Release
-          --collect:"XPlat Code Coverage"
-          --results-directory ./TestResults
-
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-${{ matrix.os }}
-          path: TestResults/**/coverage.cobertura.xml
+      - name: Run unit tests
+        run: dotnet test NutritionTrackingApp.sln --no-build --configuration Release
