@@ -1,0 +1,55 @@
+@use '@angular/material' as mat;
+
+:root {
+  --nf-primary: #10b981;
+  --nf-primary-hover: #059669;
+  --nf-surface: #ffffff;
+  --nf-text: #111827;
+  --nf-text-secondary: #374151;
+  --nf-muted: #9ca3af;
+  --nf-border: #e5e7eb;
+  --nf-card-border: #bec1c6;
+  --nf-input-bg: #e6e0e9;
+  --nf-input-text: #49454f;
+  --nf-m3-primary: #6750a4;
+  --nf-m3-track: #e8def8;
+  --nf-safe-top: env(safe-area-inset-top, 0px);
+  --nf-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nf-safe-left: env(safe-area-inset-left, 0px);
+  --nf-safe-right: env(safe-area-inset-right, 0px);
+}
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$green-palette,
+        tertiary: mat.$violet-palette,
+      ),
+      typography: Inter,
+      density: 0,
+    )
+  );
+}
+
+body {
+  color-scheme: light;
+  background-color: var(--nf-surface);
+  color: var(--nf-text);
+  font-family: 'Inter', 'Roboto', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  min-height: 100%;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  line-height: 1;
+}
