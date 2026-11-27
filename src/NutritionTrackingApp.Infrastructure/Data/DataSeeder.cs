@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using NutritionTrackingApp.Domain.Entities;
 
 namespace NutritionTrackingApp.Infrastructure.Data;
@@ -6,7 +7,7 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(NutritionDbContext context)
     {
-        if (context.Products.Any())
+        if (await context.Products.AnyAsync())
             return;
 
         var sampleProducts = new List<Product>

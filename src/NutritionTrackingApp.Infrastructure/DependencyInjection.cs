@@ -16,9 +16,17 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+        }
+
         services.AddDbContext<NutritionDbContext>(options =>
         {
-            options.UseInMemoryDatabase("NutritionTrackingDb");
+            options.UseSqlServer(
+                connectionString,
+                sqlOptions => sqlOptions.MigrationsAssembly(typeof(NutritionDbContext).Assembly.FullName));
         });
 
         services.AddScoped<IProductRepository, ProductRepository>();
