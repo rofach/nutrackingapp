@@ -56,6 +56,10 @@ public static class ResultExtensions
             ErrorType.NotFound => new NotFoundObjectResult(errorResponse),
             ErrorType.Validation => new BadRequestObjectResult(errorResponse),
             ErrorType.Conflict => new ConflictObjectResult(errorResponse),
+            ErrorType.ServiceUnavailable => new ObjectResult(errorResponse)
+            {
+                StatusCode = StatusCodes.Status503ServiceUnavailable
+            },
             _ => new ObjectResult(errorResponse)
             {
                 StatusCode = StatusCodes.Status500InternalServerError

@@ -1,3 +1,5 @@
+using NutritionTrackingApp.Domain.Enums;
+
 namespace NutritionTrackingApp.Domain.Entities;
 
 public class Product : BaseEntity
@@ -8,4 +10,7 @@ public class Product : BaseEntity
     public double ProteinGrams { get; set; }
     public double FatGrams { get; set; }
     public double CarbsGrams { get; set; }
+    public string? ExternalId { get; set; }
+    public ProductSource Source { get; set; } = ProductSource.Local;
+    public ProductMicronutrients? Micronutrients { get; set; }
 }
