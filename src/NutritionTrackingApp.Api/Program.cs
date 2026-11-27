@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using NutritionTrackingApp.Application;
 using NutritionTrackingApp.Infrastructure;
 using NutritionTrackingApp.Infrastructure.Data;
@@ -38,10 +39,14 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Seed initial database products
+// Apply migrations and seed initial database products
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<NutritionDbContext>();
+    if (dbContext.Database.IsRelational())
+    {
+        await dbContext.Database.MigrateAsync();
+    }
     await DataSeeder.SeedAsync(dbContext);
 }
 

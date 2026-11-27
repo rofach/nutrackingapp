@@ -9,5 +9,8 @@
 # - DTOs must always be C# positional records (public record MyDto(...);).
 # - Sort and group files by feature/domain folders to prevent clutter.
 # - DO NOT write XML doc comments (/// <summary>) unless explicitly asked.
-# - Commits & PRs must strictly follow `docs/git-commit-rules.md` (e.g. `feat: description (NUT-X)`).
+# - DO NOT modify `docs/test-cases.md` unless explicitly requested by the user.
+# - DO NOT write Angular frontend tests (`*.spec.ts`) unless explicitly requested (use `--skip-tests`).
+# - Strict scope: implement only what is requested; minimal shared-code edits are allowed only when strictly required for the task.
+# - Commits & PRs must strictly follow `docs/git-commit-rules.md` (e.g. `feat: description (NTA-X)`; do NOT mention `angular` in commit messages/scopes).
 

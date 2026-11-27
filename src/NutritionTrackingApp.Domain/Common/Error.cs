@@ -6,7 +6,8 @@ public enum ErrorType
     Validation = 2,
     NotFound = 3,
     Conflict = 4,
-    Unauthorized = 5
+    Unauthorized = 5,
+    ServiceUnavailable = 6
 }
 
 public sealed record Error(string Code, string Message, ErrorType Type = ErrorType.Failure)
@@ -24,5 +25,8 @@ public sealed record Error(string Code, string Message, ErrorType Type = ErrorTy
 
     public static Error Failure(string code, string message) =>
         new(code, message, ErrorType.Failure);
+
+    public static Error ServiceUnavailable(string code, string message) =>
+        new(code, message, ErrorType.ServiceUnavailable);
 }
 

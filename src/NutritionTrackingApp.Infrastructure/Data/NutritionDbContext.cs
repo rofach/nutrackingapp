@@ -17,19 +17,6 @@ public class NutritionDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Product>(entity =>
-        {
-            entity.HasKey(p => p.Id);
-            entity.Property(p => p.Name).IsRequired().HasMaxLength(200);
-            entity.HasIndex(p => p.Name);
-        });
-
-        modelBuilder.Entity<FoodDiaryEntry>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.ProductName).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.MealType).HasConversion<string>().HasMaxLength(20);
-            entity.HasIndex(e => e.Date);
-        });
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(NutritionDbContext).Assembly);
     }
 }
