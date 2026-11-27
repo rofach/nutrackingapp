@@ -9,7 +9,7 @@
 - **Project Name**: `NutritionTrackingApp`
 - **Domain**: Nutrition and fitness tracking application (food diary, water intake, weight progress, calorie/macro calculation).
 - **Backend**: **.NET 10** (`C# 14`), **ASP.NET Core Web API** using **Controllers** (not Minimal APIs).
-- **ORM / Database**: Entity Framework Core with In-Memory provider for development (easily configurable for PostgreSQL / SQL Server).
+- **ORM / Database**: Entity Framework Core with **SQL Server** (`Microsoft.EntityFrameworkCore.SqlServer`) + Code-First Migrations in `Infrastructure/Migrations/`, and isolated In-Memory databases for `dotnet test`.
 - **API Documentation**: Scalar UI (`/scalar/v1`) via built-in `Microsoft.AspNetCore.OpenApi`.
 - **Frontend**: **Angular** (runs on `http://localhost:4200` with pre-configured CORS).
 - **Unit Testing**: xUnit (`tests/NutritionTrackingApp.Tests`).
@@ -64,7 +64,18 @@ NutritionTrackingApp/
 
 ---
 
-## 4. Git Commit Standards
+## 4. Database & EF Core Migrations Workflow
+
+Whenever modifying Domain entities, `NutritionDbContext`, or table mappings, **strictly follow [`docs/ef-migrations-workflow.md`](./docs/ef-migrations-workflow.md)**:
+- **Entity Mappings**: Always use `IEntityTypeConfiguration<T>` in `src/NutritionTrackingApp.Infrastructure/Data/Configurations/` (never inline mappings in `OnModelCreating`).
+- **Migrations Location & Tooling**: Always generate migrations via `dotnet ef migrations add <PascalCaseName> --project src/NutritionTrackingApp.Infrastructure --startup-project src/NutritionTrackingApp.Api --output-dir Migrations`.
+- **Immutability**: Never hand-edit `NutritionDbContextModelSnapshot.cs` or `*.Designer.cs`, and never modify/delete migrations already merged to `main`.
+- **Merge Conflicts**: Never hand-merge `NutritionDbContextModelSnapshot.cs`. Remove your branch's unmerged migration, take `main`'s snapshot, and regenerate the migration cleanly on top of `main`.
+- **Autonomous Tests**: Never require a live SQL Server instance for `dotnet test`; keep integration tests on isolated In-Memory databases.
+
+---
+
+## 5. Git Commit Standards
 
 All commits, branches, and PR titles must follow **Conventional Commits** + Jira traceability as detailed in [`docs/git-commit-rules.md`](./docs/git-commit-rules.md):
 - **Format**: `<type>: <short description> (NTA-X)` (include uppercase Jira key when tied to a story/task).
@@ -77,7 +88,7 @@ All commits, branches, and PR titles must follow **Conventional Commits** + Jira
 
 ---
 
-## 5. Build & Test Commands
+## 6. Build & Test Commands
 
 Always verify that the solution builds with zero errors and all tests pass before completing tasks:
 
