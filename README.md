@@ -21,9 +21,7 @@ Web application for tracking nutrition, calories, macronutrients, and daily calo
 
 ## Environment Setup & Commands
 
-All commands run from the command line without relying on an IDE.
-
-### Windows (PowerShell)
+### Windows
 
 ```powershell
 # 1. Verify installed .NET SDK (10.0+ required)
@@ -54,7 +52,7 @@ reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:"Tes
 dotnet run --project src/NutritionTrackingApp.Api
 ```
 
-### Linux / macOS (bash / zsh)
+### Linux
 
 ```bash
 # 1. Verify installed .NET SDK (10.0+ required)
