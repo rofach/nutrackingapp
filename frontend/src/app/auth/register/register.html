@@ -1,0 +1,164 @@
+<section class="auth-page" aria-labelledby="register-heading">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img
+        ngSrc="assets/logo-icon.png"
+        width="44"
+        height="44"
+        priority
+        alt="Логотип NutriFlow"
+        class="rounded-lg object-cover shrink-0"
+      />
+      <div>
+        <span class="block text-[20px] font-bold tracking-[0.2px] text-[var(--nf-text)] leading-tight">
+          NutriFlow
+        </span>
+        <span class="block text-[12px] text-[var(--nf-text-secondary)]">
+          Контроль харчування та калорій
+        </span>
+      </div>
+    </div>
+
+    <h1 id="register-heading" class="auth-title">Створити акаунт</h1>
+    <p class="auth-subtitle">Зареєструйтеся, щоб вести щоденник харчування та відстежувати цілі.</p>
+
+    @if (errorMessage(); as error) {
+      <div class="auth-alert" role="alert" aria-live="assertive">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ error }}</span>
+      </div>
+    }
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-field">
+        <label class="form-label" for="register-name">Ім’я (необов’язково)</label>
+        <input
+          id="register-name"
+          type="text"
+          formControlName="displayName"
+          autocomplete="name"
+          placeholder="Олександр"
+          class="form-input"
+          [class.form-input--invalid]="form.controls.displayName.invalid && form.controls.displayName.touched"
+        />
+        @if (form.controls.displayName.touched && form.controls.displayName.hasError('maxlength')) {
+          <p class="field-error" role="alert">Ім’я не може перевищувати 100 символів.</p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="register-email">Електронна пошта</label>
+        <input
+          id="register-email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          class="form-input"
+          [class.form-input--invalid]="form.controls.email.invalid && form.controls.email.touched"
+          [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+        />
+        @if (form.controls.email.touched && form.controls.email.errors) {
+          <p class="field-error" role="alert">
+            @if (form.controls.email.hasError('required')) {
+              Введіть електронну пошту.
+            } @else if (form.controls.email.hasError('email')) {
+              Введіть коректну адресу електронної пошти.
+            } @else if (form.controls.email.hasError('maxlength')) {
+              Електронна пошта занадто довга.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="register-password">Пароль</label>
+        <div class="input-wrapper">
+          <input
+            id="register-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            placeholder="Мінімум 8 символів"
+            class="form-input form-input--with-action"
+            [class.form-input--invalid]="form.controls.password.invalid && form.controls.password.touched"
+            [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+          />
+          <button
+            type="button"
+            class="input-toggle-btn"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword() ? 'Приховати пароль' : 'Показати пароль'"
+            [attr.aria-pressed]="showPassword()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+              {{ showPassword() ? 'visibility_off' : 'visibility' }}
+            </mat-icon>
+          </button>
+        </div>
+
+        <ul class="password-hints" aria-label="Вимоги до пароля">
+          <li [class.password-hint--met]="hasMinLength()">• Мінімум 8 символів</li>
+          <li [class.password-hint--met]="hasUppercase()">• Велика літера (A–Z)</li>
+          <li [class.password-hint--met]="hasLowercase()">• Мала літера (a–z)</li>
+          <li [class.password-hint--met]="hasDigit()">• Цифра (0–9)</li>
+        </ul>
+
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="field-error" role="alert">
+            @if (form.controls.password.hasError('required')) {
+              Введіть пароль.
+            } @else {
+              Пароль не відповідає вимогам безпеки.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="register-confirm-password">Підтвердження пароля</label>
+        <input
+          id="register-confirm-password"
+          [type]="showPassword() ? 'text' : 'password'"
+          formControlName="confirmPassword"
+          autocomplete="new-password"
+          placeholder="Повторіть пароль"
+          class="form-input"
+          [class.form-input--invalid]="
+            (form.controls.confirmPassword.invalid || form.hasError('passwordMismatch')) &&
+            form.controls.confirmPassword.touched
+          "
+        />
+        @if (form.controls.confirmPassword.touched) {
+          @if (form.controls.confirmPassword.hasError('required')) {
+            <p class="field-error" role="alert">Підтвердіть пароль.</p>
+          } @else if (form.hasError('passwordMismatch')) {
+            <p class="field-error" role="alert">Паролі не співпадають.</p>
+          }
+        }
+      </div>
+
+      <button type="submit" class="auth-submit-btn" [disabled]="isSubmitting()">
+        @if (isSubmitting()) {
+          <mat-spinner diameter="20" aria-hidden="true" />
+          <span>Реєстрація...</span>
+        } @else {
+          <span>Зареєструватися</span>
+        }
+      </button>
+    </form>
+
+    <div class="auth-divider" aria-hidden="true"><span>або</span></div>
+
+    <app-google-signin-button
+      text="signup_with"
+      [disabled]="isSubmitting()"
+      (credential)="onGoogleCredential($event)"
+    />
+
+    <p class="auth-footer">
+      Вже маєте акаунт?
+      <a routerLink="/auth/login" class="auth-link">Увійти</a>
+    </p>
+  </div>
+</section>

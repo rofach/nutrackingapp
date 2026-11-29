@@ -1,0 +1,107 @@
+.dish-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--nf-card-border);
+  background-color: var(--nf-surface);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 100ms ease;
+
+  @media (min-width: 640px) {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  &:hover {
+    border-color: var(--nf-primary);
+    box-shadow: 0 2px 8px rgb(16 185 129 / 12%);
+  }
+
+  &:active {
+    transform: scale(0.995);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nf-primary);
+    outline-offset: 2px;
+  }
+}
+
+.dish-card--selected {
+  background-color: var(--nf-primary);
+  border-color: var(--nf-primary);
+}
+
+.dish-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background-color: #f9fafb;
+  border: 1px solid var(--nf-border);
+  color: var(--nf-text-secondary);
+  flex-shrink: 0;
+
+  @media (min-width: 640px) {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+.dish-card__icon--selected {
+  background-color: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 35%);
+  color: #ffffff;
+}
+
+.macro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: #f3f4f6;
+  color: var(--nf-text-secondary);
+}
+
+.macro-pill--selected {
+  background-color: rgb(255 255 255 / 20%);
+  color: #ffffff;
+}
+
+.calorie-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 82px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background-color: #f3f4f6;
+  color: var(--nf-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  @media (min-width: 640px) {
+    min-width: 96px;
+    height: 32px;
+    padding: 0 14px;
+  }
+}
+
+.calorie-badge--selected {
+  background-color: #ffffff;
+  color: #000000;
+  font-weight: 600;
+}
