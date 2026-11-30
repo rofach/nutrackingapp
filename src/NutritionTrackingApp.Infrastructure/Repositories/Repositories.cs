@@ -89,9 +89,20 @@ public class FoodDiaryRepository : IFoodDiaryRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<IReadOnlyList<FoodDiaryEntry>> GetByDateAndMealTypeAsync(DateOnly date, MealType mealType, Guid? userId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FoodDiaryEntry>> GetByDateAndMealTypeAsync(DateOnly date, MealType mealType, Guid? userId = null, CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var query = _context.FoodDiaryEntries
+            .AsNoTracking()
+            .Where(e => e.Date == date && e.MealType == mealType);
+
+        if (userId.HasValue)
+        {
+            query = query.Where(e => e.UserId == userId.Value);
+        }
+
+        return await query
+            .OrderBy(e => e.CreatedAt)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
@@ -101,9 +112,12 @@ public class FoodDiaryRepository : IFoodDiaryRepository
         return entry;
     }
 
-    public Task<IReadOnlyList<FoodDiaryEntry>> AddRangeAsync(IEnumerable<FoodDiaryEntry> entries, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FoodDiaryEntry>> AddRangeAsync(IEnumerable<FoodDiaryEntry> entries, CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var entryList = entries.ToList();
+        await _context.FoodDiaryEntries.AddRangeAsync(entryList, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+        return entryList;
     }
 
     public async Task<FoodDiaryEntry> UpdateAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)

@@ -43,10 +43,11 @@ public class FoodDiaryController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<FoodDiaryEntryResponseDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public Task<ActionResult<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMeal(
+    public async Task<ActionResult<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMeal(
         [FromBody] DuplicateMealDto dto,
         CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var result = await _foodDiaryService.DuplicateMealAsync(dto, cancellationToken);
+        return result.ToCreatedResult();
     }
 }
