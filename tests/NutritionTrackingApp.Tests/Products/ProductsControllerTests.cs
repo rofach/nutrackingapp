@@ -5,6 +5,7 @@ using NutritionTrackingApp.Api.Controllers;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Services;
 using NutritionTrackingApp.Domain.Common;
+using NutritionTrackingApp.Domain.Enums;
 
 namespace NutritionTrackingApp.Tests.Products;
 
@@ -98,6 +99,83 @@ public class ProductsControllerTests
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
         Assert.Same(products, okResult.Value);
         _serviceMock.Verify(s => s.GetProductsAsync(searchTerm, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetProducts_WithExcludeRestrictedTrue_DelegatesToFilteredOverload()
+    {
+        IReadOnlyList<ProductDto> products = new List<ProductDto> { CreateProductDto("Apple", 52) };
+        _serviceMock
+            .Setup(s => s.GetProductsAsync("apple", true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(products));
+
+        var actionResult = await _sut.GetProducts("apple", CancellationToken.None, excludeRestricted: true);
+
+        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
+        Assert.Same(products, okResult.Value);
+        _serviceMock.Verify(s => s.GetProductsAsync("apple", true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SearchProducts_WithValidQuery_Returns200Ok()
+    {
+        IReadOnlyList<ProductDto> products = new List<ProductDto> { CreateProductDto("Oatmeal", 389) };
+        _serviceMock
+            .Setup(s => s.SearchProductsAggregatedAsync(
+                It.Is<SearchProductsQueryDto>(q => q.Query == "oat" && q.ExcludeRestricted),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(products));
+
+        var actionResult = await _sut.SearchProducts("oat", CancellationToken.None, excludeRestricted: true);
+
+        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status200OK, okResult.StatusCode);
+        Assert.Same(products, okResult.Value);
+    }
+
+    [Fact]
+    public async Task SearchProducts_WhenExternalApiUnavailable_Returns503ServiceUnavailable()
+    {
+        _serviceMock
+            .Setup(s => s.SearchProductsAggregatedAsync(It.IsAny<SearchProductsQueryDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<IReadOnlyList<ProductDto>>(
+                Error.ServiceUnavailable("ExternalApiUnavailable", "Upstream error")));
+
+        var actionResult = await _sut.SearchProducts(null, CancellationToken.None);
+
+        var objectResult = Assert.IsType<ObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, objectResult.StatusCode);
+        Assert.Equal("ExternalApiUnavailable", GetErrorCode(objectResult));
+    }
+
+    [Fact]
+    public async Task ImportExternalProduct_WithValidDto_Returns200Ok()
+    {
+        var request = new ImportExternalProductDto("off:123", ProductSource.OpenFoodFacts, "Apple", "Fruit", 52, 0.3, 0.2, 14);
+        var imported = CreateProductDto("Apple", 52);
+        _serviceMock
+            .Setup(s => s.ImportExternalProductAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(imported));
+
+        var actionResult = await _sut.ImportExternalProduct(request, CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status200OK, okResult.StatusCode);
+        Assert.Equal(imported, okResult.Value);
+    }
+
+    [Fact]
+    public async Task ImportExternalProduct_WhenValidationFails_Returns400BadRequest()
+    {
+        var request = new ImportExternalProductDto("", ProductSource.OpenFoodFacts, "", null, -1, 0, 0, 0);
+        _serviceMock
+            .Setup(s => s.ImportExternalProductAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<ProductDto>(Error.Validation("ExternalId", "External ID is required.")));
+
+        var actionResult = await _sut.ImportExternalProduct(request, CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
     }
 
     private static string? GetErrorCode(ObjectResult result) =>

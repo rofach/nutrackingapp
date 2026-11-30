@@ -396,6 +396,132 @@ public class FoodExternalAdaptersTests
         Assert.Equal("Spoonacular Backup Yogurt", product.Name);
     }
 
+    [Fact]
+    public async Task SpoonacularAdapter_SearchProducts_CoversMissingKeyErrorStatusEmptyNetworkAndServingUnits()
+    {
+        var noKeyOptions = new ExternalFoodApiOptions { Spoonacular = new SpoonacularOptions { ApiKey = "" } };
+        var noKeySut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)), noKeyOptions);
+        var noKeyRes = await noKeySut.SearchProductsAsync("apple");
+        Assert.Equal("SpoonacularNotConfigured", noKeyRes.Error.Code);
+
+        var keyOptions = new ExternalFoodApiOptions { Spoonacular = new SpoonacularOptions { ApiKey = "test-key" } };
+
+        var serverErrorSut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)), keyOptions);
+        var serverErrorRes = await serverErrorSut.SearchProductsAsync("apple");
+        Assert.Equal("ExternalApiUnavailable", serverErrorRes.Error.Code);
+
+        var emptySut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"products":[]}""", Encoding.UTF8, "application/json")
+        }), keyOptions);
+        var emptyRes = await emptySut.SearchProductsAsync("apple");
+        Assert.True(emptyRes.IsSuccess);
+        Assert.Empty(emptyRes.Value);
+
+        var networkErrorSut = new SpoonacularApiAdapter(CreateClient(_ => throw new HttpRequestException("down")), keyOptions);
+        var networkErrorRes = await networkErrorSut.SearchProductsAsync("apple");
+        Assert.Equal("ExternalApiUnavailable", networkErrorRes.Error.Code);
+
+        const string unitsJson = """
+        {
+          "products": [
+            {
+              "id": 1,
+              "title": "Oz Snack",
+              "breadcrumbs": ["Snacks"],
+              "servings": { "size": 1.0, "unit": "oz" },
+              "nutrition": { "nutrients": [{ "name": "Calories", "amount": 100.0 }] }
+            },
+            {
+              "id": 2,
+              "title": "Unknown Unit Snack",
+              "servings": { "size": 1.0, "unit": "cup" },
+              "nutrition": { "nutrients": [{ "name": "Calories", "amount": 150.0 }] }
+            },
+            {
+              "id": 3,
+              "title": "No Servings Snack",
+              "nutrition": { "nutrients": [{ "name": "Calories", "amount": 200.0 }] }
+            }
+          ]
+        }
+        """;
+        var unitsSut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(unitsJson, Encoding.UTF8, "application/json")
+        }), keyOptions);
+        var unitsRes = await unitsSut.SearchProductsAsync("snack");
+        Assert.True(unitsRes.IsSuccess);
+        Assert.Equal(3, unitsRes.Value.Count);
+        Assert.Equal("Snacks", unitsRes.Value[0].Category);
+        Assert.Equal(150.0, unitsRes.Value[1].Calories);
+        Assert.Equal(200.0, unitsRes.Value[2].Calories);
+    }
+
+    [Fact]
+    public async Task SpoonacularAdapter_SearchRecipesByIngredients_CoversErrorPathsAndEmpty()
+    {
+        var noKeyOptions = new ExternalFoodApiOptions { Spoonacular = new SpoonacularOptions { ApiKey = "" } };
+        var noKeySut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)), noKeyOptions);
+        Assert.Equal("SpoonacularNotConfigured", (await noKeySut.SearchRecipesByIngredientsAsync(["egg"])).Error.Code);
+
+        var keyOptions = new ExternalFoodApiOptions { Spoonacular = new SpoonacularOptions { ApiKey = "test-key" } };
+
+        var quotaSut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests)), keyOptions);
+        Assert.Equal("SpoonacularQuotaExceeded", (await quotaSut.SearchRecipesByIngredientsAsync(["egg"])).Error.Code);
+
+        var errorSut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.BadGateway)), keyOptions);
+        Assert.Equal("ExternalApiUnavailable", (await errorSut.SearchRecipesByIngredientsAsync(["egg"])).Error.Code);
+
+        var emptySut = new SpoonacularApiAdapter(CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("[]", Encoding.UTF8, "application/json")
+        }), keyOptions);
+        var emptyRes = await emptySut.SearchRecipesByIngredientsAsync(["egg"]);
+        Assert.True(emptyRes.IsSuccess);
+        Assert.Empty(emptyRes.Value);
+
+        var timeoutSut = new SpoonacularApiAdapter(CreateClient(_ => throw new TaskCanceledException("timeout")), keyOptions);
+        Assert.Equal("ExternalApiTimeout", (await timeoutSut.SearchRecipesByIngredientsAsync(["egg"])).Error.Code);
+
+        var networkSut = new SpoonacularApiAdapter(CreateClient(_ => throw new HttpRequestException("offline")), keyOptions);
+        Assert.Equal("ExternalApiUnavailable", (await networkSut.SearchRecipesByIngredientsAsync(["egg"])).Error.Code);
+    }
+
+    [Fact]
+    public async Task OpenFoodFactsAdapter_CoversTimeoutAndNetworkFailure()
+    {
+        var timeoutSut = new OpenFoodFactsAdapter(CreateClient(_ => throw new TaskCanceledException("timeout")));
+        Assert.Equal("ExternalApiTimeout", (await timeoutSut.SearchProductsAsync("apple")).Error.Code);
+
+        var networkSut = new OpenFoodFactsAdapter(CreateClient(_ => throw new HttpRequestException("down")));
+        Assert.Equal("ExternalApiUnavailable", (await networkSut.SearchProductsAsync("apple")).Error.Code);
+    }
+
+    [Fact]
+    public async Task CompositeAdapter_SearchRecipesByIngredients_DelegatesToSpoonacularWhenAllowed()
+    {
+        var spoonacularClient = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("[]", Encoding.UTF8, "application/json")
+        });
+        var offClient = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        var options = new ExternalFoodApiOptions
+        {
+            ProviderMode = ExternalFoodProviderMode.SpoonacularWithFallback,
+            Spoonacular = new SpoonacularOptions { ApiKey = "test-key" }
+        };
+
+        var sut = new CompositeFoodExternalAdapter(
+            new SpoonacularApiAdapter(spoonacularClient, options),
+            new OpenFoodFactsAdapter(offClient),
+            options);
+
+        var result = await sut.SearchRecipesByIngredientsAsync(["rice"]);
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value);
+    }
+
     private static HttpClient CreateClient(Func<HttpRequestMessage, HttpResponseMessage> handler)
     {
         return new HttpClient(new StubHttpMessageHandler(handler))
