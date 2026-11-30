@@ -19,6 +19,23 @@ Web application for tracking nutrition, calories, macronutrients, and daily calo
 
 ---
 
+## Environment Configuration (`.env`)
+
+In `Development` mode, the API automatically loads environment variables from a `.env` file in the repository root (without requiring `dotnet user-secrets`). Real OS / Docker environment variables always take precedence over `.env`.
+
+1. Copy the template file to `.env`:
+   - **Windows (PowerShell)**: `Copy-Item .env.example .env`
+   - **Linux / macOS**: `cp .env.example .env`
+2. Optionally fill in API keys / secrets in `.env` (`.env` is git-ignored and must never be committed):
+   - `ConnectionStrings__DefaultConnection` — SQL Server connection string (defaults to Windows LocalDB)
+   - `Auth__Jwt__SecretKey` — JWT signing key (32+ characters)
+   - `Auth__Google__ClientId` — Google OAuth 2.0 Web Client ID (optional, for Google Sign-In)
+   - `ExternalFoodApis__ProviderMode` — `OpenFoodFactsOnly` (default), `SpoonacularWithFallback`, `SpoonacularOnly`, or `OpenFoodFactsWithFallback`
+   - `ExternalFoodApis__Spoonacular__ApiKey` — Spoonacular API key (optional, required if using Spoonacular)
+   - `MSSQL_SA_PASSWORD` — SQL Server `sa` password (for Docker Compose)
+
+---
+
 ## Environment Setup & Commands
 
 ### Windows
@@ -31,7 +48,10 @@ dotnet --version
 git clone https://github.com/rofach/nutrackingapp.git
 cd nutrackingapp
 
-# 3. Restore dependencies and build the solution
+# 3. Create local .env from template
+Copy-Item .env.example .env
+
+# 4. Restore dependencies and build the solution
 dotnet restore NutritionTrackingApp.sln
 dotnet build NutritionTrackingApp.sln --no-restore
 
@@ -62,7 +82,10 @@ dotnet --version
 git clone https://github.com/rofach/nutrackingapp.git
 cd nutrackingapp
 
-# 3. Restore dependencies and build the solution
+# 3. Create local .env from template
+cp .env.example .env
+
+# 4. Restore dependencies and build the solution
 dotnet restore NutritionTrackingApp.sln
 dotnet build NutritionTrackingApp.sln --no-restore
 

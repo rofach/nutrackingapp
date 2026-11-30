@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using NutritionTrackingApp.Api.Configuration;
 using NutritionTrackingApp.Api.Services;
 using NutritionTrackingApp.Application;
 using NutritionTrackingApp.Application.Auth;
@@ -13,6 +14,11 @@ using NutritionTrackingApp.Infrastructure.Data;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsDevelopment())
+{
+    DotEnvLoader.AddDotEnvFile(builder.Configuration, builder.Environment.ContentRootPath);
+}
 
 // Add Onion/Clean Architecture Layers
 builder.Services.AddApplicationServices();
