@@ -179,4 +179,50 @@ public class RepositoryIntegrationTests : IDisposable
         Assert.Equal("Куряче філе", entries[1].ProductName);
         Assert.Equal("Гречка", entries[2].ProductName);
     }
+
+    [Fact]
+    public async Task ProductRepository_GetByExternalIdAndDelete_WorksAsExpected()
+    {
+        Assert.Null(await _productRepository.GetByExternalIdAsync("   "));
+
+        var product = new Product
+        {
+            Name = "External Oat",
+            ExternalId = "OFF:ABC123",
+            Calories = 380
+        };
+        await _productRepository.AddAsync(product);
+
+        var found = await _productRepository.GetByExternalIdAsync(" off:abc123 ");
+        Assert.NotNull(found);
+        Assert.Equal(product.Id, found.Id);
+
+        await _productRepository.DeleteAsync(product);
+        Assert.Null(await _productRepository.GetByIdAsync(product.Id));
+    }
+
+    [Fact]
+    public async Task FoodDiaryRepository_UpdateAsync_ModifiesEntryAndSetsUpdatedAt()
+    {
+        var entry = new FoodDiaryEntry
+        {
+            ProductId = Guid.NewGuid(),
+            ProductName = "Омлет",
+            Date = new DateOnly(2026, 11, 26),
+            MealType = MealType.Breakfast,
+            WeightGrams = 100,
+            Calories = 150
+        };
+        await _foodDiaryRepository.AddAsync(entry);
+
+        entry.WeightGrams = 200;
+        entry.Calories = 300;
+        await _foodDiaryRepository.UpdateAsync(entry);
+
+        var updated = await _foodDiaryRepository.GetByIdAsync(entry.Id);
+        Assert.NotNull(updated);
+        Assert.Equal(200, updated.WeightGrams);
+        Assert.Equal(300, updated.Calories);
+        Assert.NotNull(updated.UpdatedAt);
+    }
 }
