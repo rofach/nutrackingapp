@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NutritionTrackingApp.Api.Common;
 using NutritionTrackingApp.Application.DTOs;
@@ -6,6 +7,7 @@ using NutritionTrackingApp.Application.Services.FoodDiary;
 namespace NutritionTrackingApp.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/v1/food-diary")]
 public class FoodDiaryController : ControllerBase
 {

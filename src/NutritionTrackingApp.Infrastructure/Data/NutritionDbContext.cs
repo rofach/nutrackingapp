@@ -12,6 +12,8 @@ public class NutritionDbContext : DbContext
 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<FoodDiaryEntry> FoodDiaryEntries => Set<FoodDiaryEntry>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

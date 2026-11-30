@@ -1,9 +1,11 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.Services;
 using NutritionTrackingApp.Application.Services.FoodDiary;
 using NutritionTrackingApp.Application.Services.NutritionGoals;
 using NutritionTrackingApp.Application.Services.Recipes;
+using NutritionTrackingApp.Application.Users;
 
 namespace NutritionTrackingApp.Application;
 
@@ -11,6 +13,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<INutritionGoalService, NutritionGoalService>();
         services.AddScoped<IFoodDiaryService, FoodDiaryService>();

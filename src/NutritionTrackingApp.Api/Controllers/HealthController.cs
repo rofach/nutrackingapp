@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace NutritionTrackingApp.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/v1/health")]
 public class HealthController : ControllerBase
 {

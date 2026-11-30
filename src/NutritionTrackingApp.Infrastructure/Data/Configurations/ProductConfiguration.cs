@@ -30,7 +30,13 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.CreatedAt)
             .IsRequired();
 
+        builder.Property(p => p.RestrictedFor)
+            .HasConversion(UserProfileConfiguration.CreateRestrictionsConverter())
+            .HasMaxLength(500)
+            .Metadata.SetValueComparer(UserProfileConfiguration.CreateRestrictionsComparer());
+
         builder.HasIndex(p => p.Name);
+        builder.HasIndex(p => p.CreatedByUserId);
 
         builder.HasIndex(p => p.ExternalId)
             .IsUnique()

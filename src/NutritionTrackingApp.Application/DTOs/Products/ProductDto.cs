@@ -23,7 +23,10 @@ public record ProductDto(
     double CarbsGrams,
     string? ExternalId = null,
     ProductSource Source = ProductSource.Local,
-    ProductMicronutrientsDto? Micronutrients = null
+    ProductMicronutrientsDto? Micronutrients = null,
+    Guid? CreatedByUserId = null,
+    bool IsRestricted = false,
+    IReadOnlyList<DietaryRestriction>? MatchedRestrictions = null
 );
 
 public record CreateProductDto(
@@ -33,7 +36,8 @@ public record CreateProductDto(
     double ProteinGrams,
     double FatGrams,
     double CarbsGrams,
-    ProductMicronutrientsDto? Micronutrients = null
+    ProductMicronutrientsDto? Micronutrients = null,
+    IReadOnlyList<DietaryRestriction>? RestrictedFor = null
 );
 
 public record ExternalProductDto(
@@ -60,4 +64,4 @@ public record ImportExternalProductDto(
     ProductMicronutrientsDto? Micronutrients = null
 );
 
-public record SearchProductsQueryDto(string Query);
+public record SearchProductsQueryDto(string Query, bool ExcludeRestricted = false);
