@@ -102,6 +102,7 @@ public class FoodDiaryRepository : IFoodDiaryRepository
 
         return await query
             .OrderBy(e => e.CreatedAt)
+            .ThenBy(e => e.Id)
             .ToListAsync(cancellationToken);
     }
 
@@ -114,7 +115,14 @@ public class FoodDiaryRepository : IFoodDiaryRepository
 
     public async Task<IReadOnlyList<FoodDiaryEntry>> AddRangeAsync(IEnumerable<FoodDiaryEntry> entries, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(entries);
+
         var entryList = entries.ToList();
+        if (entryList.Count == 0)
+        {
+            return entryList;
+        }
+
         await _context.FoodDiaryEntries.AddRangeAsync(entryList, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         return entryList;

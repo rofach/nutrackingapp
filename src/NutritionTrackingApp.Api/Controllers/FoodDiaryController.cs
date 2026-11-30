@@ -42,6 +42,7 @@ public class FoodDiaryController : ControllerBase
     [HttpPost("meals/duplicate")]
     [ProducesResponseType(typeof(IReadOnlyList<FoodDiaryEntryResponseDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMeal(
         [FromBody] DuplicateMealDto dto,

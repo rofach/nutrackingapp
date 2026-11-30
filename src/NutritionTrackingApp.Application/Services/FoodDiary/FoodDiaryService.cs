@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Domain.Common;
@@ -15,7 +16,7 @@ public interface IFoodDiaryService
     Task<Result> DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
-public class FoodDiaryService : IFoodDiaryService
+public sealed class FoodDiaryService : IFoodDiaryService
 {
     private readonly IFoodDiaryRepository _foodDiaryRepository;
     private readonly IProductRepository _productRepository;
@@ -40,6 +41,7 @@ public class FoodDiaryService : IFoodDiaryService
     {
     }
 
+    [ActivatorUtilitiesConstructor]
     public FoodDiaryService(
         IFoodDiaryRepository foodDiaryRepository,
         IProductRepository productRepository,
@@ -47,10 +49,10 @@ public class FoodDiaryService : IFoodDiaryService
         IValidator<DuplicateMealDto> duplicateMealValidator,
         ICurrentUserService? currentUserService)
     {
-        _foodDiaryRepository = foodDiaryRepository;
-        _productRepository = productRepository;
-        _validator = validator;
-        _duplicateMealValidator = duplicateMealValidator;
+        _foodDiaryRepository = foodDiaryRepository ?? throw new ArgumentNullException(nameof(foodDiaryRepository));
+        _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
+        _validator = validator ?? throw new ArgumentNullException(nameof(validator));
+        _duplicateMealValidator = duplicateMealValidator ?? throw new ArgumentNullException(nameof(duplicateMealValidator));
         _currentUserService = currentUserService;
     }
 
@@ -117,7 +119,8 @@ public class FoodDiaryService : IFoodDiaryService
 
     public async Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default)
     {
-        if (_currentUserService is not null && (!_currentUserService.IsAuthenticated || !_currentUserService.UserId.HasValue))
+        if (_currentUserService is not null &&
+            (!_currentUserService.IsAuthenticated || !_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty))
             return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Unauthorized("Auth.Unauthorized", "Authentication is required."));
 
         if (dto is null)

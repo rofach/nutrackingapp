@@ -1,4 +1,5 @@
 using Moq;
+using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Services.FoodDiary;
 using NutritionTrackingApp.Domain.Common;
@@ -312,7 +313,83 @@ public class FoodDiaryServiceTests
         Assert.Equal(ErrorType.Validation, result.Error.Type);
         Assert.Equal("Body", result.Error.Code);
         _diaryRepositoryMock.Verify(
+            r => r.GetByDateAndMealTypeAsync(It.IsAny<DateOnly>(), It.IsAny<MealType>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _diaryRepositoryMock.Verify(
             r => r.AddRangeAsync(It.IsAny<IEnumerable<FoodDiaryEntry>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WhenAuthenticated_ScopesQueryAndCopiedEntriesToCurrentUser()
+    {
+        var userId = Guid.NewGuid();
+        var sourceDate = new DateOnly(2026, 11, 29);
+        var targetDate = new DateOnly(2026, 11, 30);
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(true);
+        currentUserMock.SetupGet(u => u.UserId).Returns(userId);
+
+        var sourceEntry = new FoodDiaryEntry
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            ProductId = Guid.NewGuid(),
+            ProductName = "Eggs",
+            Date = sourceDate,
+            MealType = MealType.Breakfast,
+            WeightGrams = 150,
+            Calories = 232.5,
+            ProteinGrams = 19.5,
+            FatGrams = 16.5,
+            CarbsGrams = 1.7
+        };
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateAndMealTypeAsync(sourceDate, MealType.Breakfast, userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<FoodDiaryEntry> { sourceEntry });
+
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            new DuplicateMealDtoValidator(),
+            currentUserMock.Object);
+
+        var result = await service.DuplicateMealAsync(new DuplicateMealDto(sourceDate, MealType.Breakfast, targetDate, null));
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateAndMealTypeAsync(sourceDate, MealType.Breakfast, userId, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _diaryRepositoryMock.Verify(
+            r => r.AddRangeAsync(
+                It.Is<IEnumerable<FoodDiaryEntry>>(entries => entries.All(e => e.UserId == userId)),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WhenUnauthenticated_ReturnsUnauthorizedAndNeverQueriesRepository()
+    {
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(false);
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            new DuplicateMealDtoValidator(),
+            currentUserMock.Object);
+
+        var dto = new DuplicateMealDto(new DateOnly(2026, 11, 29), MealType.Lunch, new DateOnly(2026, 11, 30), null);
+
+        var result = await service.DuplicateMealAsync(dto);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Unauthorized, result.Error.Type);
+        Assert.Equal("Auth.Unauthorized", result.Error.Code);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateAndMealTypeAsync(It.IsAny<DateOnly>(), It.IsAny<MealType>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
