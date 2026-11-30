@@ -4,6 +4,7 @@ namespace NutritionTrackingApp.Domain.Entities;
 
 public class FoodDiaryEntry : BaseEntity
 {
+    public Guid UserId { get; set; }
     public Guid ProductId { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public DateOnly Date { get; set; }

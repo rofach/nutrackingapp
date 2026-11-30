@@ -56,6 +56,11 @@ public static class ResultExtensions
             ErrorType.NotFound => new NotFoundObjectResult(errorResponse),
             ErrorType.Validation => new BadRequestObjectResult(errorResponse),
             ErrorType.Conflict => new ConflictObjectResult(errorResponse),
+            ErrorType.Unauthorized => new UnauthorizedObjectResult(errorResponse),
+            ErrorType.Forbidden => new ObjectResult(errorResponse)
+            {
+                StatusCode = StatusCodes.Status403Forbidden
+            },
             ErrorType.ServiceUnavailable => new ObjectResult(errorResponse)
             {
                 StatusCode = StatusCodes.Status503ServiceUnavailable

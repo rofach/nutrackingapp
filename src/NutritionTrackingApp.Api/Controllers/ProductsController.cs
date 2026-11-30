@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NutritionTrackingApp.Api.Common;
 using NutritionTrackingApp.Application.DTOs;
@@ -6,6 +7,7 @@ using NutritionTrackingApp.Application.Services;
 namespace NutritionTrackingApp.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/v1/products")]
 public class ProductsController : ControllerBase
 {
@@ -20,9 +22,12 @@ public class ProductsController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<ProductDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<ProductDto>>> GetProducts(
         [FromQuery] string? searchTerm,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool excludeRestricted = false)
     {
-        var result = await _productService.GetProductsAsync(searchTerm, cancellationToken);
+        var result = excludeRestricted
+            ? await _productService.GetProductsAsync(searchTerm, true, cancellationToken)
+            : await _productService.GetProductsAsync(searchTerm, cancellationToken);
         return result.ToActionResult();
     }
 
@@ -32,10 +37,11 @@ public class ProductsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<IReadOnlyList<ProductDto>>> SearchProducts(
         [FromQuery] string? query,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool excludeRestricted = false)
     {
         var result = await _productService.SearchProductsAggregatedAsync(
-            new SearchProductsQueryDto(query ?? string.Empty),
+            new SearchProductsQueryDto(query ?? string.Empty, excludeRestricted),
             cancellationToken);
         return result.ToActionResult();
     }

@@ -8,22 +8,20 @@ Web application for tracking nutrition, calories, macronutrients, and daily calo
 
 | Tool / Package | Version | Purpose |
 | :--- | :--- | :--- |
-| **.NET SDK** | `10.0.x` (or newer compatible, e.g. `11.0.100`) | Platform & C# compiler |
+| **.NET SDK** | `10.0.x` | Platform|
 | **ASP.NET Core Web API** | `.NET 10` | Controller-based REST API |
 | **Entity Framework Core** | `.NET 10` | ORM for database access |
 | **FluentValidation** | `12.x` | Request DTO validation |
-| **Scalar.AspNetCore** | `2.20.0` | OpenAPI / interactive API docs (`/scalar/v1`) |
+| **Scalar.AspNetCore** | `2.20.0` | OpenAPI / interactive API docs |
 | **xUnit** | `2.9.3` | Unit testing framework |
-| **Moq** | `4.21.0` | Test doubles library (mock / stub) |
-| **coverlet.collector** | `6.0.4` | Code coverage collector (Cobertura XML) |
+| **Moq** | `4.21.0` | Test doubles library|
+| **coverlet.collector** | `6.0.4` | Code coverage collector |
 
 ---
 
 ## Environment Setup & Commands
 
-All commands run from the command line without relying on an IDE.
-
-### Windows (PowerShell)
+### Windows
 
 ```powershell
 # 1. Verify installed .NET SDK (10.0+ required)
@@ -54,7 +52,7 @@ reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:"Tes
 dotnet run --project src/NutritionTrackingApp.Api
 ```
 
-### Linux / macOS (bash / zsh)
+### Linux
 
 ```bash
 # 1. Verify installed .NET SDK (10.0+ required)

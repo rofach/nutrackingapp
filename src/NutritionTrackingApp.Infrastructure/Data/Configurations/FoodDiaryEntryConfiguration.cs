@@ -12,6 +12,9 @@ public class FoodDiaryEntryConfiguration : IEntityTypeConfiguration<FoodDiaryEnt
 
         builder.HasKey(e => e.Id);
 
+        builder.Property(e => e.UserId)
+            .IsRequired();
+
         builder.Property(e => e.ProductId)
             .IsRequired();
 
@@ -31,6 +34,8 @@ public class FoodDiaryEntryConfiguration : IEntityTypeConfiguration<FoodDiaryEnt
             .IsRequired();
 
         builder.HasIndex(e => e.Date);
+        builder.HasIndex(e => e.UserId);
+        builder.HasIndex(e => new { e.UserId, e.Date });
         builder.HasIndex(e => new { e.Date, e.MealType });
         builder.HasIndex(e => e.ProductId);
     }

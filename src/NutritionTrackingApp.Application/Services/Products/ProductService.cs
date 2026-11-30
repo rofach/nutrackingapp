@@ -1,9 +1,12 @@
 using FluentValidation;
+using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Options;
 using NutritionTrackingApp.Application.Products;
+using NutritionTrackingApp.Application.Users;
 using NutritionTrackingApp.Domain.Common;
 using NutritionTrackingApp.Domain.Entities;
+using NutritionTrackingApp.Domain.Enums;
 using NutritionTrackingApp.Domain.Interfaces;
 
 namespace NutritionTrackingApp.Application.Services;
@@ -11,6 +14,7 @@ namespace NutritionTrackingApp.Application.Services;
 public interface IProductService
 {
     Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(string? searchTerm = null, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(string? searchTerm, bool excludeRestricted, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> GetProductByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> CreateProductAsync(CreateProductDto dto, CancellationToken cancellationToken = default);
@@ -26,6 +30,8 @@ public class ProductService : IProductService
     private readonly IValidator<ImportExternalProductDto> _importValidator;
     private readonly IFoodExternalAdapter? _externalAdapter;
     private readonly ExternalFoodApiOptions _options;
+    private readonly ICurrentUserService? _currentUserService;
+    private readonly IUserProfileService? _userProfileService;
 
     public ProductService(
         IProductRepository productRepository,
@@ -36,7 +42,9 @@ public class ProductService : IProductService
             new SearchProductsQueryDtoValidator(),
             new ImportExternalProductDtoValidator(),
             null,
-            new ExternalFoodApiOptions())
+            new ExternalFoodApiOptions(),
+            null,
+            null)
     {
     }
 
@@ -47,6 +55,27 @@ public class ProductService : IProductService
         IValidator<ImportExternalProductDto> importValidator,
         IFoodExternalAdapter? externalAdapter,
         ExternalFoodApiOptions options)
+        : this(
+            productRepository,
+            validator,
+            searchValidator,
+            importValidator,
+            externalAdapter,
+            options,
+            null,
+            null)
+    {
+    }
+
+    public ProductService(
+        IProductRepository productRepository,
+        IValidator<CreateProductDto> validator,
+        IValidator<SearchProductsQueryDto> searchValidator,
+        IValidator<ImportExternalProductDto> importValidator,
+        IFoodExternalAdapter? externalAdapter,
+        ExternalFoodApiOptions options,
+        ICurrentUserService? currentUserService,
+        IUserProfileService? userProfileService)
     {
         _productRepository = productRepository;
         _validator = validator;
@@ -54,22 +83,40 @@ public class ProductService : IProductService
         _importValidator = importValidator;
         _externalAdapter = externalAdapter;
         _options = options;
+        _currentUserService = currentUserService;
+        _userProfileService = userProfileService;
     }
 
-    public async Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(
+        string? searchTerm = null,
+        CancellationToken cancellationToken = default) =>
+        GetProductsAsync(searchTerm, false, cancellationToken);
+
+    public async Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(
+        string? searchTerm,
+        bool excludeRestricted,
+        CancellationToken cancellationToken = default)
     {
         var products = await _productRepository.GetAllAsync(searchTerm, cancellationToken);
-        var dtos = (IReadOnlyList<ProductDto>)products.Select(MapToDto).ToList();
-        return Result.Success(dtos);
+        var visible = products.Where(IsVisibleToCurrentUser);
+        var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
+
+        var dtos = visible
+            .Select(p => ApplyRestrictions(MapToDto(p), p.RestrictedFor, restrictions))
+            .Where(dto => !excludeRestricted || !dto.IsRestricted)
+            .ToList();
+
+        return Result.Success<IReadOnlyList<ProductDto>>(dtos);
     }
 
     public async Task<Result<ProductDto>> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var product = await _productRepository.GetByIdAsync(id, cancellationToken);
-        if (product == null)
+        if (product == null || !IsVisibleToCurrentUser(product))
             return Result.Failure<ProductDto>(Error.NotFound("ProductNotFound", $"Product with ID '{id}' was not found."));
 
-        return Result.Success(MapToDto(product));
+        var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
+        return Result.Success(ApplyRestrictions(MapToDto(product), product.RestrictedFor, restrictions));
     }
 
     public async Task<Result<ProductDto>> GetProductByIdAsync(string id, CancellationToken cancellationToken = default)
@@ -100,11 +147,14 @@ public class ProductService : IProductService
             ProteinGrams = dto.ProteinGrams,
             FatGrams = dto.FatGrams,
             CarbsGrams = dto.CarbsGrams,
+            CreatedByUserId = _currentUserService?.UserId,
+            RestrictedFor = dto.RestrictedFor?.Distinct().ToList() ?? new List<DietaryRestriction>(),
             Micronutrients = MapToEntity(dto.Micronutrients)
         };
 
         var created = await _productRepository.AddAsync(product, cancellationToken);
-        return Result.Success(MapToDto(created));
+        var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
+        return Result.Success(ApplyRestrictions(MapToDto(created), created.RestrictedFor, restrictions));
     }
 
     public async Task<Result<IReadOnlyList<ProductDto>>> SearchProductsAggregatedAsync(
@@ -123,17 +173,23 @@ public class ProductService : IProductService
         }
 
         var trimmedQuery = queryDto.Query.Trim();
-        var localProducts = await _productRepository.GetAllAsync(trimmedQuery, cancellationToken);
-        var merged = localProducts.Select(MapToDto).ToList();
+        var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
+        var localProducts = (await _productRepository.GetAllAsync(trimmedQuery, cancellationToken))
+            .Where(IsVisibleToCurrentUser)
+            .ToList();
+
+        var merged = localProducts
+            .Select(p => ApplyRestrictions(MapToDto(p), p.RestrictedFor, restrictions))
+            .ToList();
 
         if (_externalAdapter is null)
-            return Result.Success<IReadOnlyList<ProductDto>>(merged);
+            return Result.Success<IReadOnlyList<ProductDto>>(FilterIfRequested(merged, queryDto.ExcludeRestricted));
 
         var externalResult = await _externalAdapter.SearchProductsAsync(trimmedQuery, cancellationToken);
         if (externalResult.IsFailure)
         {
             if (merged.Count > 0)
-                return Result.Success<IReadOnlyList<ProductDto>>(merged);
+                return Result.Success<IReadOnlyList<ProductDto>>(FilterIfRequested(merged, queryDto.ExcludeRestricted));
 
             return Result.Failure<IReadOnlyList<ProductDto>>(externalResult.Error);
         }
@@ -159,12 +215,15 @@ public class ProductService : IProductService
                 continue;
 
             ProductDto dtoToAdd;
+            IReadOnlyList<DietaryRestriction>? explicitRestrictions = null;
+
             if (_options.EnableLocalCaching && !string.IsNullOrWhiteSpace(external.ExternalId))
             {
                 var existing = await _productRepository.GetByExternalIdAsync(external.ExternalId, cancellationToken);
                 if (existing is not null)
                 {
                     dtoToAdd = MapToDto(existing);
+                    explicitRestrictions = existing.RestrictedFor;
                 }
                 else
                 {
@@ -183,6 +242,7 @@ public class ProductService : IProductService
 
                     var persisted = await _productRepository.AddAsync(entity, cancellationToken);
                     dtoToAdd = MapToDto(persisted);
+                    explicitRestrictions = persisted.RestrictedFor;
                 }
             }
             else
@@ -200,14 +260,14 @@ public class ProductService : IProductService
                     external.Micronutrients);
             }
 
-            merged.Add(dtoToAdd);
+            merged.Add(ApplyRestrictions(dtoToAdd, explicitRestrictions, restrictions));
 
             if (!string.IsNullOrWhiteSpace(dtoToAdd.ExternalId))
                 seenExternalIds.Add(dtoToAdd.ExternalId);
             seenNames.Add(dtoToAdd.Name.Trim());
         }
 
-        return Result.Success<IReadOnlyList<ProductDto>>(merged);
+        return Result.Success<IReadOnlyList<ProductDto>>(FilterIfRequested(merged, queryDto.ExcludeRestricted));
     }
 
     public async Task<Result<ProductDto>> ImportExternalProductAsync(
@@ -261,6 +321,47 @@ public class ProductService : IProductService
         return Result.Success(MapToDto(created));
     }
 
+    private bool IsVisibleToCurrentUser(Product product)
+    {
+        if (!product.CreatedByUserId.HasValue)
+            return true;
+
+        if (_currentUserService is null)
+            return true;
+
+        if (_currentUserService.Role == UserRole.Moderator)
+            return true;
+
+        return _currentUserService.UserId.HasValue && product.CreatedByUserId == _currentUserService.UserId;
+    }
+
+    private async Task<IReadOnlyList<DietaryRestriction>> GetCurrentUserRestrictionsAsync(CancellationToken cancellationToken)
+    {
+        if (_userProfileService is null || _currentUserService?.UserId is null)
+            return Array.Empty<DietaryRestriction>();
+
+        return await _userProfileService.GetActiveRestrictionsAsync(_currentUserService.UserId.Value, cancellationToken);
+    }
+
+    private static ProductDto ApplyRestrictions(
+        ProductDto dto,
+        IReadOnlyList<DietaryRestriction>? explicitRestrictions,
+        IReadOnlyList<DietaryRestriction> userRestrictions)
+    {
+        var matched = DietaryRestrictionEvaluator.Evaluate(dto.Name, dto.Category, explicitRestrictions, userRestrictions);
+        if (matched.Count == 0)
+            return dto;
+
+        return dto with
+        {
+            IsRestricted = true,
+            MatchedRestrictions = matched
+        };
+    }
+
+    private static IReadOnlyList<ProductDto> FilterIfRequested(List<ProductDto> products, bool excludeRestricted) =>
+        excludeRestricted ? products.Where(p => !p.IsRestricted).ToList() : products;
+
     private static ProductDto MapToDto(Product p) => new(
         p.Id,
         p.Name,
@@ -271,7 +372,8 @@ public class ProductService : IProductService
         p.CarbsGrams,
         p.ExternalId,
         p.Source,
-        MapToDto(p.Micronutrients)
+        MapToDto(p.Micronutrients),
+        p.CreatedByUserId
     );
 
     private static ProductMicronutrientsDto? MapToDto(ProductMicronutrients? m)

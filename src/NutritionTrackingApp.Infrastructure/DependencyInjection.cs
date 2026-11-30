@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.Options;
 using NutritionTrackingApp.Application.Products;
 using NutritionTrackingApp.Domain.Interfaces;
+using NutritionTrackingApp.Infrastructure.Auth;
 using NutritionTrackingApp.Infrastructure.Data;
 using NutritionTrackingApp.Infrastructure.ExternalApis;
 using NutritionTrackingApp.Infrastructure.Notifications;
@@ -29,6 +31,17 @@ public static class DependencyInjection
                 connectionString,
                 sqlOptions => sqlOptions.MigrationsAssembly(typeof(NutritionDbContext).Assembly.FullName));
         });
+
+        services.AddDistributedMemoryCache();
+
+        var authOptions = new AuthOptions();
+        configuration.GetSection(AuthOptions.SectionName).Bind(authOptions);
+        services.AddSingleton(authOptions);
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IAuthProvider, GoogleTokenValidator>();
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IFoodDiaryRepository, FoodDiaryRepository>();
