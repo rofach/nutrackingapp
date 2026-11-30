@@ -22,6 +22,10 @@ public class FoodDiaryServiceTests
             .Setup(r => r.AddAsync(It.IsAny<FoodDiaryEntry>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((FoodDiaryEntry e, CancellationToken _) => e);
 
+        _diaryRepositoryMock
+            .Setup(r => r.AddRangeAsync(It.IsAny<IEnumerable<FoodDiaryEntry>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IEnumerable<FoodDiaryEntry> entries, CancellationToken _) => entries.ToList());
+
         _sut = new FoodDiaryService(
             _diaryRepositoryMock.Object,
             _productRepositoryMock.Object,
@@ -147,6 +151,168 @@ public class FoodDiaryServiceTests
         Assert.Equal("FoodDiaryEntryNotFound", result.Error.Code);
         _diaryRepositoryMock.Verify(
             r => r.DeleteAsync(It.IsAny<FoodDiaryEntry>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WithNullTargetMealType_CreatesNewEntriesWithDefaultedMealTypeAndPreservedMacros()
+    {
+        var sourceDate = new DateOnly(2026, 11, 29);
+        var targetDate = new DateOnly(2026, 11, 30);
+        var sourceEntry1 = new FoodDiaryEntry
+        {
+            Id = Guid.NewGuid(),
+            ProductId = Guid.NewGuid(),
+            ProductName = "Chicken Breast",
+            Date = sourceDate,
+            MealType = MealType.Lunch,
+            WeightGrams = 200,
+            Calories = 330.0,
+            ProteinGrams = 62.0,
+            FatGrams = 7.2,
+            CarbsGrams = 0.0
+        };
+        var sourceEntry2 = new FoodDiaryEntry
+        {
+            Id = Guid.NewGuid(),
+            ProductId = Guid.NewGuid(),
+            ProductName = "Buckwheat",
+            Date = sourceDate,
+            MealType = MealType.Lunch,
+            WeightGrams = 150,
+            Calories = 514.5,
+            ProteinGrams = 19.8,
+            FatGrams = 5.1,
+            CarbsGrams = 107.3
+        };
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateAndMealTypeAsync(sourceDate, MealType.Lunch, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<FoodDiaryEntry> { sourceEntry1, sourceEntry2 });
+
+        var dto = new DuplicateMealDto(sourceDate, MealType.Lunch, targetDate, null);
+
+        var result = await _sut.DuplicateMealAsync(dto);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Count);
+
+        var copy1 = result.Value[0];
+        Assert.NotEqual(Guid.Empty, copy1.Id);
+        Assert.NotEqual(sourceEntry1.Id, copy1.Id);
+        Assert.Equal(sourceEntry1.ProductId, copy1.ProductId);
+        Assert.Equal(sourceEntry1.ProductName, copy1.ProductName);
+        Assert.Equal(targetDate, copy1.Date);
+        Assert.Equal(MealType.Lunch, copy1.MealType);
+        Assert.Equal(200, copy1.WeightGrams);
+        Assert.Equal(330.0, copy1.Calories);
+        Assert.Equal(62.0, copy1.ProteinGrams);
+        Assert.Equal(7.2, copy1.FatGrams);
+        Assert.Equal(0.0, copy1.CarbsGrams);
+
+        var copy2 = result.Value[1];
+        Assert.NotEqual(Guid.Empty, copy2.Id);
+        Assert.NotEqual(sourceEntry2.Id, copy2.Id);
+        Assert.NotEqual(copy1.Id, copy2.Id);
+        Assert.Equal(targetDate, copy2.Date);
+        Assert.Equal(MealType.Lunch, copy2.MealType);
+        Assert.Equal(514.5, copy2.Calories);
+        Assert.Equal(19.8, copy2.ProteinGrams);
+        Assert.Equal(5.1, copy2.FatGrams);
+        Assert.Equal(107.3, copy2.CarbsGrams);
+
+        Assert.Equal(sourceDate, sourceEntry1.Date);
+        Assert.Equal(MealType.Lunch, sourceEntry1.MealType);
+        Assert.Equal(sourceDate, sourceEntry2.Date);
+
+        _diaryRepositoryMock.Verify(
+            r => r.AddRangeAsync(
+                It.Is<IEnumerable<FoodDiaryEntry>>(entries => entries.Count() == 2),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WithExplicitTargetMealType_AppliesTargetMealType()
+    {
+        var sourceDate = new DateOnly(2026, 11, 29);
+        var sourceEntry = new FoodDiaryEntry
+        {
+            Id = Guid.NewGuid(),
+            ProductId = Guid.NewGuid(),
+            ProductName = "Oatmeal",
+            Date = sourceDate,
+            MealType = MealType.Breakfast,
+            WeightGrams = 80,
+            Calories = 311.2,
+            ProteinGrams = 13.5,
+            FatGrams = 5.5,
+            CarbsGrams = 53.0
+        };
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateAndMealTypeAsync(sourceDate, MealType.Breakfast, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<FoodDiaryEntry> { sourceEntry });
+
+        var dto = new DuplicateMealDto(sourceDate, MealType.Breakfast, sourceDate, MealType.Dinner);
+
+        var result = await _sut.DuplicateMealAsync(dto);
+
+        Assert.True(result.IsSuccess);
+        var copy = Assert.Single(result.Value);
+        Assert.NotEqual(sourceEntry.Id, copy.Id);
+        Assert.Equal(sourceDate, copy.Date);
+        Assert.Equal(MealType.Dinner, copy.MealType);
+        Assert.Equal(MealType.Breakfast, sourceEntry.MealType);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WhenSourceMealIsEmpty_ReturnsFoodDiaryMealNotFoundAndNeverPersists()
+    {
+        var sourceDate = new DateOnly(2026, 11, 29);
+        var targetDate = new DateOnly(2026, 11, 30);
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateAndMealTypeAsync(sourceDate, MealType.Snack, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<FoodDiaryEntry>());
+
+        var dto = new DuplicateMealDto(sourceDate, MealType.Snack, targetDate, null);
+
+        var result = await _sut.DuplicateMealAsync(dto);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.NotFound, result.Error.Type);
+        Assert.Equal("FoodDiaryMealNotFound", result.Error.Code);
+        _diaryRepositoryMock.Verify(
+            r => r.AddRangeAsync(It.IsAny<IEnumerable<FoodDiaryEntry>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WithSameDateAndNullTargetMealType_ReturnsValidationFailureAndNeverQueriesRepository()
+    {
+        var date = new DateOnly(2026, 11, 29);
+        var dto = new DuplicateMealDto(date, MealType.Lunch, date, null);
+
+        var result = await _sut.DuplicateMealAsync(dto);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Validation, result.Error.Type);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateAndMealTypeAsync(It.IsAny<DateOnly>(), It.IsAny<MealType>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _diaryRepositoryMock.Verify(
+            r => r.AddRangeAsync(It.IsAny<IEnumerable<FoodDiaryEntry>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WithNullDto_ReturnsValidationFailureAndNeverQueriesRepository()
+    {
+        var result = await _sut.DuplicateMealAsync(null!);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Validation, result.Error.Type);
+        Assert.Equal("Body", result.Error.Code);
+        _diaryRepositoryMock.Verify(
+            r => r.AddRangeAsync(It.IsAny<IEnumerable<FoodDiaryEntry>>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

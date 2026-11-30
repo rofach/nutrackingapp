@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NutritionTrackingApp.Domain.Entities;
+using NutritionTrackingApp.Domain.Enums;
 using NutritionTrackingApp.Domain.Interfaces;
 using NutritionTrackingApp.Infrastructure.Data;
 
@@ -88,11 +89,21 @@ public class FoodDiaryRepository : IFoodDiaryRepository
             .ToListAsync(cancellationToken);
     }
 
+    public Task<IReadOnlyList<FoodDiaryEntry>> GetByDateAndMealTypeAsync(DateOnly date, MealType mealType, Guid? userId = null, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
     public async Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
     {
         await _context.FoodDiaryEntries.AddAsync(entry, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         return entry;
+    }
+
+    public Task<IReadOnlyList<FoodDiaryEntry>> AddRangeAsync(IEnumerable<FoodDiaryEntry> entries, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
     }
 
     public async Task<FoodDiaryEntry> UpdateAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)

@@ -11,6 +11,7 @@ namespace NutritionTrackingApp.Application.Services.FoodDiary;
 public interface IFoodDiaryService
 {
     Task<Result<FoodDiaryEntryResponseDto>> CreateEntryAsync(CreateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default);
     Task<Result> DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
@@ -100,6 +101,11 @@ public class FoodDiaryService : IFoodDiaryService
 
         await _foodDiaryRepository.DeleteAsync(entry, cancellationToken);
         return Result.Success();
+    }
+
+    public Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
     }
 
     private static double Scale(double valuePer100g, double weightGrams) =>

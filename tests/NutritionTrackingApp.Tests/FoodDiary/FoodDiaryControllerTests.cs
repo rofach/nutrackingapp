@@ -95,4 +95,54 @@ public class FoodDiaryControllerTests
         var notFound = Assert.IsType<NotFoundObjectResult>(actionResult);
         Assert.Equal(StatusCodes.Status404NotFound, notFound.StatusCode);
     }
+
+    [Fact]
+    public async Task DuplicateMeal_WhenSuccessful_Returns201CreatedWithDuplicatedEntries()
+    {
+        var request = new DuplicateMealDto(TestDate, MealType.Lunch, TestDate.AddDays(1), null);
+        IReadOnlyList<FoodDiaryEntryResponseDto> duplicated =
+        [
+            new FoodDiaryEntryResponseDto(
+                Guid.NewGuid(), Guid.NewGuid(), "Chicken Breast", TestDate.AddDays(1), MealType.Lunch, 200, 330.0, 62.0, 7.2, 0.0)
+        ];
+        _serviceMock
+            .Setup(s => s.DuplicateMealAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(duplicated));
+
+        var actionResult = await _sut.DuplicateMeal(request, CancellationToken.None);
+
+        var objectResult = Assert.IsType<ObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status201Created, objectResult.StatusCode);
+        Assert.Equal(duplicated, objectResult.Value);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WhenSourceMealNotFound_Returns404NotFound()
+    {
+        var request = new DuplicateMealDto(TestDate, MealType.Dinner, TestDate.AddDays(1), null);
+        _serviceMock
+            .Setup(s => s.DuplicateMealAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(
+                Error.NotFound("FoodDiaryMealNotFound", "No food diary entries were found.")));
+
+        var actionResult = await _sut.DuplicateMeal(request, CancellationToken.None);
+
+        var notFound = Assert.IsType<NotFoundObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status404NotFound, notFound.StatusCode);
+    }
+
+    [Fact]
+    public async Task DuplicateMeal_WhenValidationFails_Returns400BadRequest()
+    {
+        var request = new DuplicateMealDto(TestDate, MealType.Lunch, TestDate, null);
+        _serviceMock
+            .Setup(s => s.DuplicateMealAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(
+                Error.Validation("TargetDate", "Target date and meal type must differ from source date and meal type.")));
+
+        var actionResult = await _sut.DuplicateMeal(request, CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
+    }
 }
