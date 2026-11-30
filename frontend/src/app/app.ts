@@ -1,27 +1,62 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './core/services/auth.service';
+import { LoadingService } from './core/services/loading.service';
+import { NotificationService } from './core/services/notification.service';
 
 interface NavItem {
   label: string;
   shortLabel: string;
   icon: string;
-  route: string | null;
+  route: string;
 }
 
 @Component({
-  imports: [MatIconModule, NgOptimizedImage, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    MatIconModule,
+    MatProgressBarModule,
+    NgOptimizedImage,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+  ],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
 export class App {
+  protected readonly authService = inject(AuthService);
+  protected readonly loadingService = inject(LoadingService);
+  protected readonly notificationService = inject(NotificationService);
+
+  protected readonly userDisplayName = computed(() => {
+    const user = this.authService.currentUser();
+    if (!user) {
+      return '';
+    }
+    return user.displayName?.trim() || user.email;
+  });
+
+  protected readonly userSubtitle = computed(() => {
+    const user = this.authService.currentUser();
+    if (!user) {
+      return '';
+    }
+    return user.displayName?.trim() ? user.email : user.role;
+  });
+
   protected readonly navItems: readonly NavItem[] = [
-    { label: 'Каталог продуктів', shortLabel: 'Продукти', icon: 'restaurant_menu', route: '/products' },
-    { label: 'Дашборд', shortLabel: 'Головна', icon: 'dashboard', route: null },
-    { label: 'Щоденник харчування', shortLabel: 'Щоденник', icon: 'menu_book', route: null },
-    { label: 'Аналітика та звіти', shortLabel: 'Аналітика', icon: 'bar_chart', route: null },
-    { label: 'Профіль', shortLabel: 'Профіль', icon: 'person', route: null },
+    { label: 'Каталог продуктів', shortLabel: 'Каталог', icon: 'restaurant_menu', route: '/products' },
+    { label: 'Щоденник харчування', shortLabel: 'Щоденник', icon: 'menu_book', route: '/diary' },
+    { label: 'Калькулятор', shortLabel: 'Калькулятор', icon: 'calculate', route: '/calculator' },
+    { label: 'Вода', shortLabel: 'Вода', icon: 'water_drop', route: '/water' },
   ];
+
+  protected onLogout(): void {
+    this.notificationService.clear();
+    this.authService.logout();
+  }
 }

@@ -1,0 +1,109 @@
+<section class="auth-page" aria-labelledby="login-heading">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img
+        ngSrc="assets/logo-icon.png"
+        width="44"
+        height="44"
+        priority
+        alt="Логотип NutriFlow"
+        class="rounded-lg object-cover shrink-0"
+      />
+      <div>
+        <span class="block text-[20px] font-bold tracking-[0.2px] text-[var(--nf-text)] leading-tight">
+          NutriFlow
+        </span>
+        <span class="block text-[12px] text-[var(--nf-text-secondary)]">
+          Контроль харчування та калорій
+        </span>
+      </div>
+    </div>
+
+    <h1 id="login-heading" class="auth-title">Вхід у кабінет</h1>
+    <p class="auth-subtitle">Введіть електронну пошту та пароль, щоб продовжити.</p>
+
+    @if (errorMessage(); as error) {
+      <div class="auth-alert" role="alert" aria-live="assertive">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ error }}</span>
+      </div>
+    }
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-field">
+        <label class="form-label" for="login-email">Електронна пошта</label>
+        <input
+          id="login-email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          class="form-input"
+          [class.form-input--invalid]="form.controls.email.invalid && form.controls.email.touched"
+          [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+        />
+        @if (form.controls.email.touched && form.controls.email.errors) {
+          <p class="field-error" role="alert">
+            @if (form.controls.email.hasError('required')) {
+              Введіть електронну пошту.
+            } @else if (form.controls.email.hasError('email')) {
+              Введіть коректну адресу електронної пошти.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="login-password">Пароль</label>
+        <div class="input-wrapper">
+          <input
+            id="login-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="Введіть пароль"
+            class="form-input form-input--with-action"
+            [class.form-input--invalid]="form.controls.password.invalid && form.controls.password.touched"
+            [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+          />
+          <button
+            type="button"
+            class="input-toggle-btn"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword() ? 'Приховати пароль' : 'Показати пароль'"
+            [attr.aria-pressed]="showPassword()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+              {{ showPassword() ? 'visibility_off' : 'visibility' }}
+            </mat-icon>
+          </button>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+          <p class="field-error" role="alert">Введіть пароль.</p>
+        }
+      </div>
+
+      <button type="submit" class="auth-submit-btn" [disabled]="isSubmitting()">
+        @if (isSubmitting()) {
+          <mat-spinner diameter="20" aria-hidden="true" />
+          <span>Вхід...</span>
+        } @else {
+          <span>Увійти</span>
+        }
+      </button>
+    </form>
+
+    <div class="auth-divider" aria-hidden="true"><span>або</span></div>
+
+    <app-google-signin-button
+      text="signin_with"
+      [disabled]="isSubmitting()"
+      (credential)="onGoogleCredential($event)"
+    />
+
+    <p class="auth-footer">
+      Ще немає акаунту?
+      <a routerLink="/auth/register" class="auth-link">Зареєструватися</a>
+    </p>
+  </div>
+</section>
