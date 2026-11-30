@@ -12,5 +12,7 @@ public class Product : BaseEntity
     public double CarbsGrams { get; set; }
     public string? ExternalId { get; set; }
     public ProductSource Source { get; set; } = ProductSource.Local;
+    public Guid? CreatedByUserId { get; set; }
+    public List<DietaryRestriction> RestrictedFor { get; set; } = new();
     public ProductMicronutrients? Micronutrients { get; set; }
 }

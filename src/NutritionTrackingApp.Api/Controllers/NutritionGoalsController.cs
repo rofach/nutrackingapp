@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NutritionTrackingApp.Api.Common;
 using NutritionTrackingApp.Application.DTOs.NutritionGoals;
@@ -6,6 +7,7 @@ using NutritionTrackingApp.Application.Services.NutritionGoals;
 namespace NutritionTrackingApp.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/v1/nutrition-goals")]
 public class NutritionGoalsController : ControllerBase
 {
