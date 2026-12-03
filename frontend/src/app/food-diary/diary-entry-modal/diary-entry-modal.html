@@ -1,0 +1,336 @@
+<div class="flex flex-col max-h-[90dvh] bg-[var(--nf-surface)] text-[var(--nf-text)]">
+  <header class="flex items-start justify-between gap-3 px-[22px] pt-5 pb-3.5 border-b border-[var(--nf-border)]">
+    <div>
+      <h2 class="m-0 text-[18px] font-bold text-[var(--nf-text)]">
+        {{ isEditMode ? 'Редагувати запис у щоденнику' : 'Додати страву до щоденника' }}
+      </h2>
+      <p class="m-0 mt-1 text-[12px] text-[var(--nf-muted)]">
+        Єдиний пошук у локальній базі та зовнішніх сервісах; вкажіть масу порції у грамах
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="inline-flex items-center justify-center w-9 h-9 rounded-full border-0 bg-transparent text-[var(--nf-text-secondary)] hover:bg-gray-100 disabled:opacity-50 cursor-pointer shrink-0"
+      (click)="onCancel()"
+      [disabled]="isSubmitting()"
+      aria-label="Закрити вікно"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+    </button>
+  </header>
+
+  <div class="flex flex-col gap-3.5 px-[22px] py-4 overflow-y-auto">
+    <div class="flex flex-col gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label for="diary-product-search" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+          Пошук продукту <span class="text-red-600">*</span>
+        </label>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 min-h-[30px] px-2.5 rounded-[8px] border text-[12px] font-medium cursor-pointer transition-colors"
+          [class.border-[var(--nf-primary)]]="localOnly()"
+          [class.bg-emerald-50]="localOnly()"
+          [class.text-emerald-800]="localOnly()"
+          [class.font-semibold]="localOnly()"
+          [class.border-[var(--nf-border)]]="!localOnly()"
+          [class.bg-white]="!localOnly()"
+          [class.text-[var(--nf-text-secondary)]]="!localOnly()"
+          [attr.aria-pressed]="localOnly()"
+          (click)="toggleLocalOnly()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+            {{ localOnly() ? 'check_box' : 'check_box_outline_blank' }}
+          </mat-icon>
+          <span>Тільки локальна БД</span>
+        </button>
+      </div>
+
+      <div class="search-box">
+        <mat-icon fontSet="material-symbols-outlined" class="text-[var(--nf-input-text)] shrink-0" aria-hidden="true">
+          search
+        </mat-icon>
+        <input
+          id="diary-product-search"
+          type="search"
+          [formControl]="searchControl"
+          [placeholder]="localOnly() ? 'Пошук лише в локальній БД...' : 'Курка, вівсянка, банан...'"
+          autocomplete="off"
+          class="search-box__input"
+        />
+        @if (hasSearchQuery()) {
+          <button
+            type="button"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-full border-0 bg-transparent text-[var(--nf-input-text)] hover:bg-black/10 cursor-pointer"
+            (click)="clearSearch()"
+            aria-label="Очистити пошук"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">cancel</mat-icon>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (isExternalSearching()) {
+      <div
+        role="status"
+        aria-live="polite"
+        class="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-emerald-200 bg-emerald-50 text-emerald-900 text-[12px] font-medium"
+      >
+        <mat-spinner diameter="15" class="shrink-0" />
+        @if (externalRetryAttempt() > 1) {
+          <span>
+            Зовнішній сервіс тимчасово недоступний — повторна спроба {{ externalRetryAttempt() }} з {{ externalMaxAttempts }}...
+          </span>
+        } @else {
+          <span>Завантаження додаткових продуктів із зовнішніх сервісів...</span>
+        }
+      </div>
+    } @else if (externalSearchError(); as extErr) {
+      <div
+        role="alert"
+        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[10px] border border-amber-300 bg-amber-50 text-amber-950 text-[12px]"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px] text-amber-700 shrink-0" aria-hidden="true">
+            cloud_off
+          </mat-icon>
+          <span class="font-medium">{{ extErr }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="retryExternalSearch()"
+          class="px-2.5 py-1 rounded-[6px] border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-semibold cursor-pointer shrink-0"
+        >
+          Повторити спробу
+        </button>
+      </div>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[12px] font-bold text-[var(--nf-text-secondary)]">
+          {{ hasSearchQuery() ? 'Результати пошуку:' : 'Доступні продукти:' }}
+        </span>
+        @if (selectedProduct(); as active) {
+          <span class="text-[12px] font-semibold text-[#059669] truncate max-w-[240px]">
+            Обрано: {{ active.name }}
+          </span>
+        }
+      </div>
+
+      @if (selectedProduct(); as active) {
+        @if (!isSelectedProductInList()) {
+          <div class="product-option product-option--selected" role="status" aria-label="Поточний обраний продукт">
+            <div class="product-option__icon product-option__icon--selected">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+                check_circle
+              </mat-icon>
+            </div>
+
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <span class="text-[14px] font-bold leading-snug break-words">{{ active.name }}</span>
+              <span class="text-[11px] opacity-85">
+                @if (active.category) {
+                  {{ active.category }} •
+                }
+                100 г: Б {{ active.proteinGrams | number: '1.0-1' }} • Ж
+                {{ active.fatGrams | number: '1.0-1' }} • В
+                {{ active.carbsGrams | number: '1.0-1' }}
+              </span>
+            </div>
+
+            <span class="product-option__kcal product-option__kcal--selected">
+              {{ active.calories | number: '1.0-1' }} ккал
+            </span>
+          </div>
+        }
+      }
+
+      @if (searchError(); as err) {
+        <div class="flex items-center gap-2 px-3 py-2.5 rounded-[10px] text-[13px] bg-red-50 border border-red-200 text-red-700" role="alert">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error_outline</mat-icon>
+          <span class="flex-1">{{ err }}</span>
+          <button type="button" class="border-0 bg-transparent text-red-700 font-bold underline cursor-pointer" (click)="retrySearch()">
+            Повторити спробу
+          </button>
+        </div>
+      } @else if (isSearching() && products().length === 0) {
+        <div class="flex items-center justify-center gap-2.5 p-5 rounded-[10px] border border-[var(--nf-border)] text-[var(--nf-muted)] text-[13px] font-medium" role="status">
+          <mat-spinner diameter="24" />
+          <span>Пошук продуктів...</span>
+        </div>
+      } @else if (products().length === 0 && !isExternalSearching()) {
+        <div class="flex items-center justify-center gap-2.5 p-5 rounded-[10px] border border-[var(--nf-border)] text-[var(--nf-muted)] text-[13px] font-medium" role="status">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search_off</mat-icon>
+          <span>Продуктів не знайдено</span>
+        </div>
+      } @else if (products().length > 0) {
+        <div
+          class="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-0.5"
+          [class.opacity-70]="isSearching()"
+          role="listbox"
+          aria-label="Список продуктів"
+        >
+          @for (product of products(); track getProductKey(product)) {
+            @let isSelected = selectedProduct() && getProductKey(selectedProduct()!) === getProductKey(product);
+            <button
+              type="button"
+              role="option"
+              [attr.aria-selected]="isSelected"
+              (click)="selectProduct(product)"
+              class="product-option"
+              [class.product-option--selected]="isSelected"
+            >
+              <div class="product-option__icon" [class.product-option__icon--selected]="isSelected">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+                  restaurant
+                </mat-icon>
+              </div>
+
+              <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[14px] font-bold leading-snug break-words">{{ product.name }}</span>
+                  @if (product.source && product.source !== 'Local') {
+                    <span
+                      class="px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold"
+                      [class.bg-white/25]="isSelected"
+                      [class.text-white]="isSelected"
+                      [class.bg-blue-50]="!isSelected"
+                      [class.text-blue-700]="!isSelected"
+                    >
+                      {{ product.source }}
+                    </span>
+                  }
+                </div>
+                <span class="text-[11px] opacity-80">
+                  @if (product.category) {
+                    {{ product.category }} •
+                  }
+                  100 г: Б {{ product.proteinGrams | number: '1.0-1' }} • Ж
+                  {{ product.fatGrams | number: '1.0-1' }} • В
+                  {{ product.carbsGrams | number: '1.0-1' }}
+                </span>
+              </div>
+
+              <span class="product-option__kcal" [class.product-option__kcal--selected]="isSelected">
+                {{ product.calories | number: '1.0-1' }} ккал
+              </span>
+            </button>
+          }
+        </div>
+      }
+
+      @if (productValidationError()) {
+        <p class="m-0 text-[12px] font-medium text-red-600" role="alert">Оберіть продукт зі списку вище.</p>
+      }
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" id="diary-entry-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="flex flex-col gap-1.5">
+        <label for="entry-weight" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+          Маса порції (г) <span class="text-red-600">*</span>
+        </label>
+        <input
+          id="entry-weight"
+          type="number"
+          step="any"
+          min="0.1"
+          max="10000"
+          formControlName="weightGrams"
+          class="nf-input"
+          placeholder="200"
+        />
+        @if (form.controls.weightGrams.touched && form.controls.weightGrams.errors) {
+          <p class="m-0 text-[12px] font-medium text-red-600">
+            @if (form.controls.weightGrams.hasError('required')) {
+              Вкажіть масу порції у грамах.
+            } @else if (form.controls.weightGrams.hasError('weightMin')) {
+              Маса порції повинна бути більшою за 0 г.
+            } @else if (form.controls.weightGrams.hasError('weightMax')) {
+              Маса порції не може перевищувати 10 000 г.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="entry-meal-type" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+          Прийом їжі <span class="text-red-600">*</span>
+        </label>
+        <select id="entry-meal-type" formControlName="mealType" class="nf-input">
+          @for (option of mealOptions; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1.5 sm:col-span-2">
+        <label for="entry-date" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+          Дата <span class="text-red-600">*</span>
+        </label>
+        <input id="entry-date" type="date" formControlName="date" class="nf-input" />
+        @if (form.controls.date.touched && form.controls.date.invalid) {
+          <p class="m-0 text-[12px] font-medium text-red-600">Оберіть коректну дату у форматі РРРР-ММ-ДД.</p>
+        }
+      </div>
+    </form>
+
+    @if (nutritionPreview(); as preview) {
+      <div class="flex flex-col gap-2 px-3.5 py-3 rounded-[10px] bg-emerald-50 border border-emerald-200" aria-live="polite">
+        <div class="text-[12px] font-bold text-emerald-800">
+          Розрахунок для {{ form.controls.weightGrams.value }} г:
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <span class="px-2.5 py-1 rounded-[6px] bg-white text-emerald-700 text-[12px] font-bold">
+            {{ preview.calories | number: '1.0-1' }} ккал
+          </span>
+          <span class="px-2.5 py-1 rounded-[6px] bg-white text-[var(--nf-text-secondary)] text-[12px] font-semibold">
+            Б: {{ preview.proteinGrams | number: '1.0-1' }} г
+          </span>
+          <span class="px-2.5 py-1 rounded-[6px] bg-white text-[var(--nf-text-secondary)] text-[12px] font-semibold">
+            Ж: {{ preview.fatGrams | number: '1.0-1' }} г
+          </span>
+          <span class="px-2.5 py-1 rounded-[6px] bg-white text-[var(--nf-text-secondary)] text-[12px] font-semibold">
+            В: {{ preview.carbsGrams | number: '1.0-1' }} г
+          </span>
+        </div>
+      </div>
+    }
+
+    @if (submitError(); as apiErr) {
+      <div class="flex items-center gap-2 px-3 py-2.5 rounded-[10px] text-[13px] bg-red-50 border border-red-200 text-red-700" role="alert">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error_outline</mat-icon>
+        <div class="flex flex-col">
+          <span class="font-semibold">{{ apiErr.message }}</span>
+          <span class="text-[11px] opacity-80">Код: {{ apiErr.code }}</span>
+        </div>
+      </div>
+    }
+  </div>
+
+  <footer class="flex items-center justify-end gap-2.5 px-[22px] pt-3.5 pb-[18px] border-t border-[var(--nf-border)]">
+    <button
+      type="button"
+      class="min-h-[42px] px-[18px] border-0 rounded-[10px] bg-gray-400 hover:bg-gray-500 text-white text-[14px] font-semibold cursor-pointer disabled:opacity-60"
+      (click)="onCancel()"
+      [disabled]="isSubmitting()"
+    >
+      Скасувати
+    </button>
+    <button
+      type="submit"
+      form="diary-entry-form"
+      class="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 border-0 rounded-[10px] bg-[var(--nf-primary)] hover:bg-[var(--nf-primary-hover)] text-white text-[14px] font-semibold cursor-pointer disabled:opacity-70"
+      [disabled]="isSubmitting()"
+    >
+      @if (isSubmitting()) {
+        <mat-spinner diameter="18" class="btn-spinner" />
+        <span>Збереження...</span>
+      } @else {
+        <span>{{ isEditMode ? 'Зберегти зміни' : 'Додати в щоденник' }}</span>
+      }
+    </button>
+  </footer>
+</div>
