@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Moq;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.WaterTracking;
@@ -242,5 +243,88 @@ public class WaterTrackingServiceTests
         _repositoryMock.Verify(
             r => r.GetByDateAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task GetDailyProgressAsync_WhenRepositoryReturnsUnspecifiedConsumedAt_ReturnsUtcWithoutShiftingTimeAndSerializesWithZSuffix()
+    {
+        var sqlServerConsumedAt = new DateTime(2026, 12, 3, 9, 30, 0, DateTimeKind.Unspecified);
+        var entries = new List<WaterIntakeEntry>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = CurrentUserId,
+                AmountMl = 250,
+                Date = TestDate,
+                ConsumedAt = sqlServerConsumedAt
+            }
+        };
+        _repositoryMock
+            .Setup(r => r.GetByDateAsync(TestDate, CurrentUserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entries);
+
+        var result = await _sut.GetDailyProgressAsync(new GetDailyWaterProgressQueryDto(TestDate, 2000));
+
+        Assert.True(result.IsSuccess);
+        var entryDto = Assert.Single(result.Value.Entries);
+        Assert.Equal(DateTimeKind.Utc, entryDto.ConsumedAt.Kind);
+        Assert.Equal(sqlServerConsumedAt.Ticks, entryDto.ConsumedAt.Ticks);
+        Assert.Equal(new DateTime(2026, 12, 3, 9, 30, 0, DateTimeKind.Utc), entryDto.ConsumedAt);
+
+        var json = JsonSerializer.Serialize(entryDto, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Contains("\"consumedAt\":\"2026-12-03T09:30:00Z\"", json);
+    }
+
+    [Fact]
+    public async Task CreateEntryAsync_WhenRepositoryReturnsUnspecifiedConsumedAt_ReturnsUtcWithoutShiftingTime()
+    {
+        var sqlServerConsumedAt = new DateTime(2026, 12, 3, 14, 45, 0, DateTimeKind.Unspecified);
+        _repositoryMock
+            .Setup(r => r.AddAsync(It.IsAny<WaterIntakeEntry>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((WaterIntakeEntry entry, CancellationToken _) => new WaterIntakeEntry
+            {
+                Id = entry.Id,
+                UserId = entry.UserId,
+                AmountMl = entry.AmountMl,
+                Date = entry.Date,
+                ConsumedAt = sqlServerConsumedAt
+            });
+
+        var result = await _sut.CreateEntryAsync(new CreateWaterIntakeEntryDto(
+            AmountMl: 300,
+            Date: TestDate,
+            ConsumedAt: new DateTime(2026, 12, 3, 14, 45, 0, DateTimeKind.Utc)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(DateTimeKind.Utc, result.Value.ConsumedAt.Kind);
+        Assert.Equal(sqlServerConsumedAt.Ticks, result.Value.ConsumedAt.Ticks);
+    }
+
+    [Fact]
+    public async Task GetDailyProgressAsync_WhenRepositoryReturnsLocalConsumedAt_ConvertsToUtc()
+    {
+        var localConsumedAt = new DateTime(2026, 12, 3, 11, 30, 0, DateTimeKind.Local);
+        var entries = new List<WaterIntakeEntry>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = CurrentUserId,
+                AmountMl = 500,
+                Date = TestDate,
+                ConsumedAt = localConsumedAt
+            }
+        };
+        _repositoryMock
+            .Setup(r => r.GetByDateAsync(TestDate, CurrentUserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entries);
+
+        var result = await _sut.GetDailyProgressAsync(new GetDailyWaterProgressQueryDto(TestDate, 2000));
+
+        Assert.True(result.IsSuccess);
+        var entryDto = Assert.Single(result.Value.Entries);
+        Assert.Equal(DateTimeKind.Utc, entryDto.ConsumedAt.Kind);
+        Assert.Equal(localConsumedAt.ToUniversalTime(), entryDto.ConsumedAt);
     }
 }

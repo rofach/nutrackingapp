@@ -148,6 +148,6 @@ public sealed class WaterTrackingService : IWaterTrackingService
         entry.Id,
         entry.AmountMl,
         entry.Date,
-        entry.ConsumedAt
+        NormalizeToUtc(entry.ConsumedAt)
     );
 }
