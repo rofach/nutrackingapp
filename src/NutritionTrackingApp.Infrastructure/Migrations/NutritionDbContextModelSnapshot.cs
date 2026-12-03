@@ -265,6 +265,41 @@ namespace NutritionTrackingApp.Infrastructure.Migrations
                     b.ToTable("UserProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("NutritionTrackingApp.Domain.WaterTracking.WaterIntakeEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AmountMl")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ConsumedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "Date");
+
+                    b.ToTable("WaterIntakeEntries", (string)null);
+                });
+
             modelBuilder.Entity("NutritionTrackingApp.Domain.Entities.Product", b =>
                 {
                     b.OwnsOne("NutritionTrackingApp.Domain.Entities.ProductMicronutrients", "Micronutrients", b1 =>

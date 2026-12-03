@@ -6,6 +6,7 @@ using NutritionTrackingApp.Application.Services.FoodDiary;
 using NutritionTrackingApp.Application.Services.NutritionGoals;
 using NutritionTrackingApp.Application.Services.Recipes;
 using NutritionTrackingApp.Application.Users;
+using NutritionTrackingApp.Application.WaterTracking;
 
 namespace NutritionTrackingApp.Application;
 
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IFoodDiaryService, FoodDiaryService>();
         services.AddScoped<ICalorieLimitMonitor, CalorieLimitMonitor>();
         services.AddScoped<IRecipeService, RecipeService>();
+        services.AddScoped<IWaterTrackingService, WaterTrackingService>();
 
         // Automatically register all FluentValidation validators from this assembly
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
