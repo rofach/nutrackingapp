@@ -14,6 +14,7 @@ public interface IFoodDiaryService
     Task<Result<FoodDiaryEntryResponseDto>> CreateEntryAsync(CreateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default);
     Task<Result> DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Result<FoodDiaryEntryResponseDto>> UpdateEntryAsync(Guid id, UpdateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default);
 }
 
 public sealed class FoodDiaryService : IFoodDiaryService
@@ -22,6 +23,7 @@ public sealed class FoodDiaryService : IFoodDiaryService
     private readonly IProductRepository _productRepository;
     private readonly IValidator<CreateFoodDiaryEntryDto> _validator;
     private readonly IValidator<DuplicateMealDto> _duplicateMealValidator;
+    private readonly IValidator<UpdateFoodDiaryEntryDto> _updateValidator;
     private readonly ICurrentUserService? _currentUserService;
 
     public FoodDiaryService(
@@ -41,14 +43,26 @@ public sealed class FoodDiaryService : IFoodDiaryService
     {
     }
 
-    [ActivatorUtilitiesConstructor]
     public FoodDiaryService(
         IFoodDiaryRepository foodDiaryRepository,
         IProductRepository productRepository,
         IValidator<CreateFoodDiaryEntryDto> validator,
         IValidator<DuplicateMealDto> duplicateMealValidator,
         ICurrentUserService? currentUserService)
+        : this(foodDiaryRepository, productRepository, validator, duplicateMealValidator, new UpdateFoodDiaryEntryDtoValidator(), currentUserService)
     {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public FoodDiaryService(
+        IFoodDiaryRepository foodDiaryRepository,
+        IProductRepository productRepository,
+        IValidator<CreateFoodDiaryEntryDto> validator,
+        IValidator<DuplicateMealDto> duplicateMealValidator,
+        IValidator<UpdateFoodDiaryEntryDto> updateValidator,
+        ICurrentUserService? currentUserService)
+    {
+        _updateValidator = updateValidator ?? throw new ArgumentNullException(nameof(updateValidator));
         _foodDiaryRepository = foodDiaryRepository ?? throw new ArgumentNullException(nameof(foodDiaryRepository));
         _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
         _validator = validator ?? throw new ArgumentNullException(nameof(validator));
@@ -99,6 +113,54 @@ public sealed class FoodDiaryService : IFoodDiaryService
 
         var created = await _foodDiaryRepository.AddAsync(entry, cancellationToken);
         return Result.Success(MapToDto(created));
+    }
+
+    public async Task<Result<FoodDiaryEntryResponseDto>> UpdateEntryAsync(Guid id, UpdateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default)
+    {
+        if (_currentUserService is not null && (!_currentUserService.IsAuthenticated || !_currentUserService.UserId.HasValue))
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.Unauthorized("Auth.Unauthorized", "Authentication is required."));
+
+        if (dto is null)
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.Validation("Body", "Request body cannot be null."));
+
+        var validationResult = await _updateValidator.ValidateAsync(dto, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            var firstError = validationResult.Errors[0];
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.Validation(firstError.PropertyName, firstError.ErrorMessage));
+        }
+
+        var entry = await _foodDiaryRepository.GetByIdAsync(id, cancellationToken);
+        if (entry == null)
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.NotFound("FoodDiaryEntryNotFound", $"Food diary entry with ID '{id}' was not found."));
+
+        if (_currentUserService?.UserId is not null && entry.UserId != _currentUserService.UserId.Value)
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.Forbidden("FoodDiary.Forbidden", "You do not have permission to access this food diary entry."));
+
+        var product = await _productRepository.GetByIdAsync(dto.ProductId, cancellationToken);
+        if (product == null)
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.NotFound("ProductNotFound", $"Product with ID '{dto.ProductId}' was not found."));
+
+        if (product.CreatedByUserId.HasValue &&
+            _currentUserService?.UserId is not null &&
+            product.CreatedByUserId != _currentUserService.UserId &&
+            _currentUserService.Role != UserRole.Moderator)
+        {
+            return Result.Failure<FoodDiaryEntryResponseDto>(Error.Forbidden("Product.Forbidden", "You do not have access to this custom product."));
+        }
+
+        entry.ProductId = product.Id;
+        entry.ProductName = product.Name;
+        entry.Date = dto.Date;
+        entry.MealType = dto.MealType;
+        entry.WeightGrams = dto.WeightGrams;
+        entry.Calories = Scale(product.Calories, dto.WeightGrams);
+        entry.ProteinGrams = Scale(product.ProteinGrams, dto.WeightGrams);
+        entry.FatGrams = Scale(product.FatGrams, dto.WeightGrams);
+        entry.CarbsGrams = Scale(product.CarbsGrams, dto.WeightGrams);
+
+        var updated = await _foodDiaryRepository.UpdateAsync(entry, cancellationToken);
+        return Result.Success(MapToDto(updated));
     }
 
     public async Task<Result> DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default)
