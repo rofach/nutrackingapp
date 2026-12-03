@@ -1,0 +1,34 @@
+:host {
+  display: block;
+}
+
+.nf-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background-color: var(--nf-input-bg);
+  color: var(--nf-text);
+  font-size: 14px;
+  font-weight: 500;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: var(--nf-primary);
+    background-color: #f3eff5;
+  }
+}
+
+.nf-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--nf-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-spinner {
+  --mdc-circular-progress-active-indicator-color: #ffffff;
+}

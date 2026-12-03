@@ -1,0 +1,148 @@
+<div class="flex flex-col max-h-[90dvh] bg-[var(--nf-surface)] text-[var(--nf-text)]">
+  <header class="flex items-start justify-between gap-3 px-[22px] pt-5 pb-3.5 border-b border-[var(--nf-border)]">
+    <div>
+      <h2 class="m-0 text-[18px] font-bold text-[var(--nf-text)]">Дублювати прийом їжі</h2>
+      <p class="m-0 mt-1 text-[12px] text-[var(--nf-muted)]">
+        Скопіюйте всі страви з обраного прийому їжі на іншу дату або прийом їжі
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="inline-flex items-center justify-center w-9 h-9 rounded-full border-0 bg-transparent text-[var(--nf-text-secondary)] hover:bg-gray-100 disabled:opacity-50 cursor-pointer shrink-0"
+      (click)="onCancel()"
+      [disabled]="isSubmitting()"
+      aria-label="Закрити вікно"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+    </button>
+  </header>
+
+  <div class="flex flex-col gap-4 px-[22px] py-4 overflow-y-auto">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" id="duplicate-meal-form" class="flex flex-col gap-4">
+      <div class="flex flex-col gap-2.5 p-3.5 rounded-[10px] border border-[var(--nf-border)] bg-gray-50">
+        <span class="text-[12px] font-bold uppercase tracking-wide text-[var(--nf-text-secondary)]">
+          Звідки копіювати
+        </span>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label for="dup-source-date" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+              Вихідна дата <span class="text-red-600">*</span>
+            </label>
+            <input id="dup-source-date" type="date" formControlName="sourceDate" class="nf-input" />
+            @if (form.controls.sourceDate.touched && form.controls.sourceDate.invalid) {
+              <p class="m-0 text-[12px] font-medium text-red-600">
+                Оберіть коректну вихідну дату.
+              </p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="dup-source-meal" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+              Вихідний прийом їжі <span class="text-red-600">*</span>
+            </label>
+            <select id="dup-source-meal" formControlName="sourceMealType" class="nf-input">
+              @for (option of mealOptions; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5 p-3.5 rounded-[10px] border border-[var(--nf-border)] bg-[var(--nf-surface)]">
+        <span class="text-[12px] font-bold uppercase tracking-wide text-[var(--nf-text-secondary)]">
+          Куди скопіювати
+        </span>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label for="dup-target-date" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+              Цільова дата <span class="text-red-600">*</span>
+            </label>
+            <input id="dup-target-date" type="date" formControlName="targetDate" class="nf-input" />
+            @if (form.controls.targetDate.touched && form.controls.targetDate.invalid) {
+              <p class="m-0 text-[12px] font-medium text-red-600">
+                Оберіть коректну цільову дату.
+              </p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="dup-target-meal" class="text-[13px] font-bold text-[var(--nf-text-secondary)]">
+              Цільовий прийом їжі <span class="text-red-600">*</span>
+            </label>
+            <select id="dup-target-meal" formControlName="targetMealType" class="nf-input">
+              <option value="SAME">Той самий прийом їжі</option>
+              @for (option of mealOptions; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      @if (form.hasError('sameSlot')) {
+        <div
+          class="flex items-center gap-2 px-3 py-2.5 rounded-[10px] text-[13px] bg-amber-50 border border-amber-200 text-amber-800 font-medium"
+          role="alert"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">warning_amber</mat-icon>
+          <span>Цільова дата та прийом їжі мають відрізнятися від вихідних</span>
+        </div>
+      }
+
+      <label
+        for="dup-navigate"
+        class="flex items-center gap-2.5 px-1 py-1 text-[13px] font-semibold text-[var(--nf-text-secondary)] cursor-pointer select-none"
+      >
+        <input
+          id="dup-navigate"
+          type="checkbox"
+          formControlName="navigateToTarget"
+          class="nf-checkbox"
+        />
+        <span>Перейти до цільової дати після дублювання</span>
+      </label>
+    </form>
+
+    @if (submitError(); as apiErr) {
+      <div
+        class="flex items-center gap-2 px-3 py-2.5 rounded-[10px] text-[13px] bg-red-50 border border-red-200 text-red-700"
+        role="alert"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error_outline</mat-icon>
+        <div class="flex flex-col">
+          <span class="font-semibold">{{ apiErr.message }}</span>
+          <span class="text-[11px] opacity-80">Код: {{ apiErr.code }}</span>
+        </div>
+      </div>
+    }
+  </div>
+
+  <footer class="flex items-center justify-end gap-2.5 px-[22px] pt-3.5 pb-[18px] border-t border-[var(--nf-border)]">
+    <button
+      type="button"
+      class="min-h-[42px] px-[18px] border-0 rounded-[10px] bg-gray-400 hover:bg-gray-500 text-white text-[14px] font-semibold cursor-pointer disabled:opacity-60"
+      (click)="onCancel()"
+      [disabled]="isSubmitting()"
+    >
+      Скасувати
+    </button>
+    <button
+      type="submit"
+      form="duplicate-meal-form"
+      class="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 border-0 rounded-[10px] bg-[var(--nf-primary)] hover:bg-[var(--nf-primary-hover)] text-white text-[14px] font-semibold cursor-pointer disabled:opacity-70"
+      [disabled]="isSubmitting()"
+    >
+      @if (isSubmitting()) {
+        <mat-spinner diameter="18" class="btn-spinner" />
+        <span>Копіювання...</span>
+      } @else {
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">content_copy</mat-icon>
+        <span>Дублювати</span>
+      }
+    </button>
+  </footer>
+</div>
