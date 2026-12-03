@@ -63,6 +63,12 @@ public class UserRepository : IUserRepository
         if (diaryEntries.Count > 0)
             _context.FoodDiaryEntries.RemoveRange(diaryEntries);
 
+        var waterEntries = await _context.WaterIntakeEntries
+            .Where(e => e.UserId == userId)
+            .ToListAsync(cancellationToken);
+        if (waterEntries.Count > 0)
+            _context.WaterIntakeEntries.RemoveRange(waterEntries);
+
         var customProducts = await _context.Products
             .Where(p => p.CreatedByUserId == userId)
             .ToListAsync(cancellationToken);
