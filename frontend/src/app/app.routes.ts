@@ -39,40 +39,24 @@ export const routes: Routes = [
     path: 'diary',
     canActivate: [authGuard],
     title: 'NutriFlow — Щоденник харчування',
-    data: {
-      title: 'Щоденник харчування',
-      icon: 'menu_book',
-      description:
-        'Тут відображатимуться прийоми їжі, денний підсумок БЖВ та індикатор добового ліміту калорій.',
-    },
     loadComponent: () =>
-      import('./shared/section-placeholder/section-placeholder').then((m) => m.SectionPlaceholder),
+      import('./food-diary/food-diary-page/food-diary-page').then((m) => m.FoodDiaryPage),
   },
   {
     path: 'calculator',
     canActivate: [authGuard],
     title: 'NutriFlow — Калькулятор калорій',
-    data: {
-      title: 'Калькулятор норм калорій та БЖВ',
-      icon: 'calculate',
-      description:
-        'Тут буде доступний розрахунок добової норми калорій та макронутрієнтів за параметрами профілю.',
-    },
     loadComponent: () =>
-      import('./shared/section-placeholder/section-placeholder').then((m) => m.SectionPlaceholder),
+      import('./nutrition-goals/nutrition-goals-calculator/nutrition-goals-calculator').then(
+        (m) => m.NutritionGoalsCalculator,
+      ),
   },
   {
     path: 'water',
     canActivate: [authGuard],
     title: 'NutriFlow — Водний баланс',
-    data: {
-      title: 'Трекер водного балансу',
-      icon: 'water_drop',
-      description:
-        'Тут можна буде відстежувати добове споживання води та прогрес досягнення цілі.',
-    },
     loadComponent: () =>
-      import('./shared/section-placeholder/section-placeholder').then((m) => m.SectionPlaceholder),
+      import('./water-tracking/water-tracker/water-tracker').then((m) => m.WaterTracker),
   },
   {
     path: '**',

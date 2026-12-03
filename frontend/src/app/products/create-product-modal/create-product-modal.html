@@ -1,0 +1,256 @@
+<div class="create-modal">
+  <div class="create-modal__header">
+    <div>
+      <h2 id="create-product-title" class="create-modal__title">Новий продукт у каталозі</h2>
+      <p class="create-modal__subtitle">Поживна цінність вказується на 100 г продукту</p>
+    </div>
+
+    <button
+      type="button"
+      class="create-modal__close"
+      (click)="onCancel()"
+      [disabled]="isSubmitting()"
+      aria-label="Закрити вікно"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="create-modal__form">
+    <mat-dialog-content class="create-modal__body">
+      @if (serverError(); as err) {
+        <div class="modal-error-banner" role="alert" aria-live="assertive">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <div class="min-w-0">
+            <span class="modal-error-banner__code">{{ err.code }}</span>
+            <p class="m-0 text-[13px] leading-snug">{{ err.message }}</p>
+          </div>
+        </div>
+      }
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="modal-field sm:col-span-2">
+          <label class="modal-label" for="product-name-input">
+            Назва продукту <span class="text-red-600" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="product-name-input"
+            type="text"
+            formControlName="name"
+            maxlength="205"
+            placeholder="Напр. Куряче філе, вівсянка, грецький йогурт"
+            class="modal-input"
+            [class.modal-input--invalid]="form.controls.name.invalid && form.controls.name.touched"
+            [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched"
+          />
+          @if (form.controls.name.touched && form.controls.name.errors) {
+            <p class="modal-field-error" role="alert">
+              @if (form.controls.name.hasError('required')) {
+                Введіть назву продукту.
+              } @else if (form.controls.name.hasError('whitespace')) {
+                Назва продукту не може складатися лише з пробілів.
+              } @else if (form.controls.name.hasError('maxlength')) {
+                Назва продукту не може перевищувати 200 символів.
+              }
+            </p>
+          }
+        </div>
+
+        <div class="modal-field sm:col-span-2">
+          <label class="modal-label" for="product-category-input">Категорія (необов’язково)</label>
+          <input
+            id="product-category-input"
+            type="text"
+            formControlName="category"
+            maxlength="105"
+            placeholder="Напр. М’ясо, Молочні продукти, Крупи"
+            class="modal-input"
+            [class.modal-input--invalid]="
+              form.controls.category.invalid && form.controls.category.touched
+            "
+            [attr.aria-invalid]="
+              form.controls.category.invalid && form.controls.category.touched
+            "
+          />
+          @if (form.controls.category.touched && form.controls.category.hasError('maxlength')) {
+            <p class="modal-field-error" role="alert">
+              Категорія не може перевищувати 100 символів.
+            </p>
+          }
+        </div>
+
+        <div class="modal-field">
+          <label class="modal-label" for="product-calories-input">
+            Калорійність (ккал) <span class="text-red-600" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="product-calories-input"
+            type="number"
+            step="0.1"
+            min="0"
+            inputmode="decimal"
+            formControlName="calories"
+            placeholder="0"
+            class="modal-input"
+            [class.modal-input--invalid]="
+              form.controls.calories.invalid && form.controls.calories.touched
+            "
+            [attr.aria-invalid]="
+              form.controls.calories.invalid && form.controls.calories.touched
+            "
+          />
+          @if (form.controls.calories.touched && form.controls.calories.errors) {
+            <p class="modal-field-error" role="alert">
+              @if (form.controls.calories.hasError('required')) {
+                Вкажіть калорійність.
+              } @else if (form.controls.calories.hasError('min')) {
+                Калорійність не може бути від’ємною.
+              }
+            </p>
+          }
+        </div>
+
+        <div class="modal-field">
+          <label class="modal-label" for="product-protein-input">
+            Білки (г) <span class="text-red-600" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="product-protein-input"
+            type="number"
+            step="0.1"
+            min="0"
+            inputmode="decimal"
+            formControlName="proteinGrams"
+            placeholder="0"
+            class="modal-input"
+            [class.modal-input--invalid]="
+              form.controls.proteinGrams.invalid && form.controls.proteinGrams.touched
+            "
+            [attr.aria-invalid]="
+              form.controls.proteinGrams.invalid && form.controls.proteinGrams.touched
+            "
+          />
+          @if (form.controls.proteinGrams.touched && form.controls.proteinGrams.errors) {
+            <p class="modal-field-error" role="alert">
+              @if (form.controls.proteinGrams.hasError('required')) {
+                Вкажіть кількість білків.
+              } @else if (form.controls.proteinGrams.hasError('min')) {
+                Кількість білків не може бути від’ємною.
+              }
+            </p>
+          }
+        </div>
+
+        <div class="modal-field">
+          <label class="modal-label" for="product-fat-input">
+            Жири (г) <span class="text-red-600" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="product-fat-input"
+            type="number"
+            step="0.1"
+            min="0"
+            inputmode="decimal"
+            formControlName="fatGrams"
+            placeholder="0"
+            class="modal-input"
+            [class.modal-input--invalid]="
+              form.controls.fatGrams.invalid && form.controls.fatGrams.touched
+            "
+            [attr.aria-invalid]="
+              form.controls.fatGrams.invalid && form.controls.fatGrams.touched
+            "
+          />
+          @if (form.controls.fatGrams.touched && form.controls.fatGrams.errors) {
+            <p class="modal-field-error" role="alert">
+              @if (form.controls.fatGrams.hasError('required')) {
+                Вкажіть кількість жирів.
+              } @else if (form.controls.fatGrams.hasError('min')) {
+                Кількість жирів не може бути від’ємною.
+              }
+            </p>
+          }
+        </div>
+
+        <div class="modal-field">
+          <label class="modal-label" for="product-carbs-input">
+            Вуглеводи (г) <span class="text-red-600" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="product-carbs-input"
+            type="number"
+            step="0.1"
+            min="0"
+            inputmode="decimal"
+            formControlName="carbsGrams"
+            placeholder="0"
+            class="modal-input"
+            [class.modal-input--invalid]="
+              form.controls.carbsGrams.invalid && form.controls.carbsGrams.touched
+            "
+            [attr.aria-invalid]="
+              form.controls.carbsGrams.invalid && form.controls.carbsGrams.touched
+            "
+          />
+          @if (form.controls.carbsGrams.touched && form.controls.carbsGrams.errors) {
+            <p class="modal-field-error" role="alert">
+              @if (form.controls.carbsGrams.hasError('required')) {
+                Вкажіть кількість вуглеводів.
+              } @else if (form.controls.carbsGrams.hasError('min')) {
+                Кількість вуглеводів не може бути від’ємною.
+              }
+            </p>
+          }
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <span class="modal-label block mb-2">
+          Не підходить для дієт / містить алергени (необов’язково)
+        </span>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Дієтичні обмеження продукту">
+          @for (option of restrictionOptions; track option.value) {
+            <button
+              type="button"
+              class="restriction-chip"
+              [class.restriction-chip--active]="isRestrictionSelected(option.value)"
+              [attr.aria-pressed]="isRestrictionSelected(option.value)"
+              [disabled]="isSubmitting()"
+              (click)="toggleRestriction(option.value)"
+            >
+              @if (isRestrictionSelected(option.value)) {
+                <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+                  check
+                </mat-icon>
+              }
+              <span>{{ option.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </mat-dialog-content>
+
+    <div class="create-modal__actions">
+      <button
+        type="button"
+        class="modal-btn modal-btn--secondary"
+        (click)="onCancel()"
+        [disabled]="isSubmitting()"
+      >
+        Скасувати
+      </button>
+
+      <button type="submit" class="modal-btn modal-btn--primary" [disabled]="isSubmitting()">
+        @if (isSubmitting()) {
+          <mat-spinner diameter="18" aria-hidden="true" />
+          <span>Створення...</span>
+        } @else {
+          <mat-icon fontSet="material-symbols-outlined" class="!w-[18px] !h-[18px] !text-[18px]" aria-hidden="true">
+            add
+          </mat-icon>
+          <span>Створити продукт</span>
+        }
+      </button>
+    </div>
+  </form>
+</div>

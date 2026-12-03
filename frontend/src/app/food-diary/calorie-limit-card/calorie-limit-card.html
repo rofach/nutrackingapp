@@ -1,0 +1,67 @@
+<article class="limit-card" aria-label="Індикатор ліміту калорій">
+  <div class="limit-card__header">
+    <h2 class="limit-card__title">Залишок калорій</h2>
+
+    <div class="flex items-center gap-2">
+      @if (isLoading()) {
+        <span class="limit-card__loading" role="status" aria-label="Оновлення статусу ліміту">
+          <mat-spinner diameter="16" />
+          <span>Оцінка...</span>
+        </span>
+      }
+
+      <span
+        class="status-pill"
+        [class.status-pill--normal]="effectiveStatus() === 'Normal'"
+        [class.status-pill--warning]="effectiveStatus() === 'Warning'"
+        [class.status-pill--exceeded]="effectiveStatus() === 'Exceeded'"
+      >
+        {{ statusLabel() }}
+      </span>
+    </div>
+  </div>
+
+  <div class="limit-card__headline">
+    @if (effectiveStatus() === 'Exceeded') {
+      <span class="limit-card__value limit-card__value--exceeded">
+        +{{ exceededCalories() | number: '1.0-1' }}
+      </span>
+      <span class="limit-card__unit limit-card__unit--exceeded">ккал понад норму</span>
+    } @else {
+      <span class="limit-card__value">
+        {{ remainingCalories() | number: '1.0-1' }}
+      </span>
+      <span class="limit-card__unit">ккал залишилось</span>
+    }
+  </div>
+
+  <div
+    class="limit-progress"
+    role="progressbar"
+    [attr.aria-valuenow]="effectivePercentage()"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-label]="'Використано ' + effectivePercentage() + '% денної норми калорій'"
+  >
+    <div
+      class="limit-progress__fill"
+      [class.limit-progress__fill--normal]="effectiveStatus() === 'Normal'"
+      [class.limit-progress__fill--warning]="effectiveStatus() === 'Warning'"
+      [class.limit-progress__fill--exceeded]="effectiveStatus() === 'Exceeded'"
+      [style.width.%]="progressWidthPercent()"
+    ></div>
+  </div>
+
+  <p class="limit-card__meta">
+    Спожито: <strong>{{ effectiveConsumed() | number: '1.0-1' }} ккал</strong> • Норма:
+    <strong>{{ effectiveLimit() | number: '1.0-0' }} ккал</strong> • Використано:
+    <strong>{{ effectivePercentage() | number: '1.0-1' }}%</strong>
+  </p>
+
+  @if (errorMessage(); as error) {
+    <div class="limit-card__error" role="alert">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </div>
+  }
+</article>

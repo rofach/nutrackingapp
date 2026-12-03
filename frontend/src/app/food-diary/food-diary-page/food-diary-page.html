@@ -1,0 +1,287 @@
+<section class="max-w-[1100px] mx-auto flex flex-col gap-5 sm:gap-6">
+  <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+    <div class="flex flex-col gap-1">
+      <h1 class="m-0 text-[20px] sm:text-[22px] font-bold text-[var(--nf-text)]">
+        Щоденник харчування
+      </h1>
+      <p class="m-0 text-[12px] sm:text-[13px] text-[var(--nf-muted)]">
+        Облік прийомів їжі, калорійності та балансу БЖВ за обраний день
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="inline-flex items-center gap-1 p-1 rounded-[10px] border border-[var(--nf-border)] bg-[var(--nf-surface)]" role="group" aria-label="Навігація по даті">
+        <button
+          type="button"
+          class="inline-flex items-center justify-center w-[34px] h-[34px] border-0 rounded-[8px] bg-transparent text-[var(--nf-text-secondary)] hover:bg-gray-100 cursor-pointer"
+          (click)="goToPreviousDay()"
+          aria-label="Попередній день"
+          title="Попередній день"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+        </button>
+
+        <input
+          type="date"
+          class="h-[34px] px-2 border-0 rounded-[6px] bg-transparent text-[var(--nf-text)] text-[13px] font-semibold focus:outline-2 focus:outline-[var(--nf-primary)]"
+          [value]="selectedDate()"
+          (change)="onDateInputChange($event)"
+          aria-label="Обрати дату щоденника"
+        />
+
+        <button
+          type="button"
+          class="today-btn"
+          (click)="goToToday()"
+          [disabled]="isTodaySelected()"
+        >
+          Сьогодні
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center justify-center w-[34px] h-[34px] border-0 rounded-[8px] bg-transparent text-[var(--nf-text-secondary)] hover:bg-gray-100 cursor-pointer"
+          (click)="goToNextDay()"
+          aria-label="Наступний день"
+          title="Наступний день"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+        </button>
+      </div>
+
+      <div class="inline-flex items-center gap-2 min-h-[42px] px-3.5 rounded-[8px] bg-gray-200 text-[var(--nf-text-secondary)] text-[13px]">
+        <span>Денна норма: <strong class="text-[var(--nf-text)]">{{ dailyLimitCalories() | number: '1.0-0' }} ккал</strong></span>
+        <a routerLink="/calculator" class="text-[12px] font-bold text-[#059669] no-underline hover:underline">Змінити</a>
+      </div>
+
+      <button type="button" class="add-meal-cta" (click)="openAddModal()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+        <span>Додати прийом їжі</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="dashboard-summary" aria-label="Денний підсумок калорій та БЖВ">
+    <div>
+      <app-calorie-limit-card
+        [status]="calorieLimitStatus()"
+        [consumedCalories]="dailyTotals().calories"
+        [dailyLimitCalories]="dailyLimitCalories()"
+        [isLoading]="isEvaluatingLimit()"
+        [errorMessage]="limitError()"
+      />
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <article class="macro-card">
+        <span class="text-[12px] font-bold text-[var(--nf-text-secondary)]">Білки</span>
+        <div class="flex flex-wrap items-baseline gap-1">
+          <span class="text-[22px] font-extrabold text-[var(--nf-text)] leading-tight">{{ dailyTotals().proteinGrams | number: '1.0-1' }}</span>
+          @if (macroTargets().proteinGrams; as targetP) {
+            <span class="text-[13px] font-semibold text-[var(--nf-muted)]">/ {{ targetP | number: '1.0-0' }} г</span>
+          } @else {
+            <span class="text-[13px] font-semibold text-[var(--nf-muted)]">г</span>
+          }
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[var(--nf-m3-track)] overflow-hidden">
+          <div
+            class="h-full rounded-full bg-[var(--nf-m3-primary)] transition-all duration-250"
+            [style.width.%]="macroProgressPercent(dailyTotals().proteinGrams, macroTargets().proteinGrams)"
+          ></div>
+        </div>
+      </article>
+
+      <article class="macro-card">
+        <span class="text-[12px] font-bold text-[var(--nf-text-secondary)]">Жири</span>
+        <div class="flex flex-wrap items-baseline gap-1">
+          <span class="text-[22px] font-extrabold text-[var(--nf-text)] leading-tight">{{ dailyTotals().fatGrams | number: '1.0-1' }}</span>
+          @if (macroTargets().fatGrams; as targetF) {
+            <span class="text-[13px] font-semibold text-[var(--nf-muted)]">/ {{ targetF | number: '1.0-0' }} г</span>
+          } @else {
+            <span class="text-[13px] font-semibold text-[var(--nf-muted)]">г</span>
+          }
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[var(--nf-m3-track)] overflow-hidden">
+          <div
+            class="h-full rounded-full bg-[var(--nf-m3-primary)] transition-all duration-250"
+            [style.width.%]="macroProgressPercent(dailyTotals().fatGrams, macroTargets().fatGrams)"
+          ></div>
+        </div>
+      </article>
+
+      <article class="macro-card">
+        <span class="text-[12px] font-bold text-[var(--nf-text-secondary)]">Вуглеводи</span>
+        <div class="flex flex-wrap items-baseline gap-1">
+          <span class="text-[22px] font-extrabold text-[var(--nf-text)] leading-tight">{{ dailyTotals().carbsGrams | number: '1.0-1' }}</span>
+          @if (macroTargets().carbsGrams; as targetC) {
+            <span class="text-[13px] font-semibold text-[var(--nf-muted)]">/ {{ targetC | number: '1.0-0' }} г</span>
+          } @else {
+            <span class="text-[13px] font-semibold text-[var(--nf-muted)]">г</span>
+          }
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[var(--nf-m3-track)] overflow-hidden">
+          <div
+            class="h-full rounded-full bg-[var(--nf-m3-primary)] transition-all duration-250"
+            [style.width.%]="macroProgressPercent(dailyTotals().carbsGrams, macroTargets().carbsGrams)"
+          ></div>
+        </div>
+      </article>
+
+      <article class="macro-card">
+        <span class="text-[12px] font-bold text-[var(--nf-text-secondary)]">Баланс БЖВ %</span>
+        <div class="flex flex-wrap items-baseline gap-1">
+          <span class="text-[17px] sm:text-[18px] font-extrabold text-[var(--nf-text)] leading-tight">
+            {{ macroBalancePercentages().protein }}% / {{ macroBalancePercentages().fat }}% /
+            {{ macroBalancePercentages().carbs }}%
+          </span>
+        </div>
+        <div class="flex w-full h-1.5 rounded-full bg-[var(--nf-m3-track)] overflow-hidden" aria-hidden="true">
+          <div
+            class="h-full bg-[var(--nf-m3-primary)] transition-all duration-250"
+            [style.width.%]="macroBalancePercentages().protein"
+          ></div>
+          <div
+            class="h-full bg-amber-500 transition-all duration-250"
+            [style.width.%]="macroBalancePercentages().fat"
+          ></div>
+          <div
+            class="h-full bg-[var(--nf-primary)] transition-all duration-250"
+            [style.width.%]="macroBalancePercentages().carbs"
+          ></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  @if (dayEntries().length === 0) {
+    <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4.5 sm:p-5 rounded-[12px] border-[1.5px] border-dashed border-[var(--nf-card-border)] bg-gray-50" role="status">
+      <div class="inline-flex items-center justify-center w-11 h-11 rounded-[10px] bg-emerald-50 text-emerald-600 shrink-0" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">menu_book</mat-icon>
+      </div>
+      <div class="flex-1 min-w-0">
+        <h2 class="m-0 text-[15px] font-bold text-[var(--nf-text)]">
+          За {{ selectedDate() }} ще немає записів у щоденнику
+        </h2>
+        <p class="m-0 mt-1 text-[13px] text-[var(--nf-muted)]">
+          Додайте першу страву у будь-який прийом їжі, щоб побачити розрахунок калорій, БЖВ та статус денного ліміту.
+        </p>
+      </div>
+      <button type="button" class="add-meal-cta shrink-0" (click)="openAddModal()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+        <span>Додати першу страву</span>
+      </button>
+    </div>
+  }
+
+  <section class="flex flex-col gap-3.5" aria-label="Прийоми їжі за день">
+    @for (group of mealGroups(); track group.mealType) {
+      <article class="border-[1.5px] border-[var(--nf-card-border)] rounded-[10px] bg-[var(--nf-surface)] overflow-hidden">
+        <header class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 bg-gray-50 border-b border-[var(--nf-border)]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="inline-flex items-center justify-center w-10 h-10 rounded-[8px] bg-[var(--nf-surface)] border border-[var(--nf-border)] text-[var(--nf-text-secondary)] shrink-0" aria-hidden="true">
+              <mat-icon fontSet="material-symbols-outlined">{{ group.icon }}</mat-icon>
+            </div>
+            <div class="min-w-0">
+              <h2 class="m-0 text-[15px] sm:text-[16px] font-bold text-[var(--nf-text)]">
+                {{ group.label }}
+              </h2>
+              <p class="m-0 mt-0.5 text-[12px] text-[var(--nf-muted)]">
+                {{ group.totals.calories | number: '1.0-1' }} ккал • Б:
+                {{ group.totals.proteinGrams | number: '1.0-1' }} г • Ж:
+                {{ group.totals.fatGrams | number: '1.0-1' }} г • В:
+                {{ group.totals.carbsGrams | number: '1.0-1' }} г
+              </p>
+            </div>
+          </div>
+
+          <div class="meal-group__actions inline-flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="meal-duplicate-btn"
+              (click)="openDuplicateModal(group.mealType)"
+              [attr.aria-label]="'Дублювати ' + group.label"
+              title="Дублювати прийом їжі"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">content_copy</mat-icon>
+              <span>Дублювати</span>
+            </button>
+
+            <button
+              type="button"
+              class="meal-add-btn"
+              (click)="openAddModal(group.mealType)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+              <span>Додати</span>
+            </button>
+          </div>
+        </header>
+
+        @if (group.entries.length === 0) {
+          <div class="px-4 py-4 text-[13px] text-[var(--nf-muted)]">
+            Страви ще не додано
+          </div>
+        } @else {
+          <ul class="m-0 p-0 list-none">
+            @for (entry of group.entries; track entry.id) {
+              <li class="entry-row">
+                <div class="flex flex-col gap-1.5 min-w-0">
+                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span class="text-[14px] font-bold text-[var(--nf-text)] break-words">{{ entry.productName }}</span>
+                    <span class="text-[12px] font-semibold text-[var(--nf-muted)]">
+                      {{ entry.weightGrams | number: '1.0-1' }} г
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap gap-1.5">
+                    <span class="macro-chip">Б: {{ entry.proteinGrams | number: '1.0-1' }} г</span>
+                    <span class="macro-chip">Ж: {{ entry.fatGrams | number: '1.0-1' }} г</span>
+                    <span class="macro-chip">В: {{ entry.carbsGrams | number: '1.0-1' }} г</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-3">
+                  <span class="text-[14px] font-extrabold text-[var(--nf-text)] whitespace-nowrap">
+                    {{ entry.calories | number: '1.0-1' }} ккал
+                  </span>
+
+                  <div class="entry-row__actions inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      class="entry-edit-btn"
+                      (click)="openEditModal(entry)"
+                      [disabled]="isDeletingEntry(entry.id)"
+                      aria-label="Редагувати запис"
+                      title="Редагувати запис"
+                    >
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+                        edit
+                      </mat-icon>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="entry-delete-btn"
+                      (click)="deleteEntry(entry)"
+                      [disabled]="isDeletingEntry(entry.id)"
+                      [attr.aria-label]="'Видалити ' + entry.productName"
+                      title="Видалити запис"
+                    >
+                      @if (isDeletingEntry(entry.id)) {
+                        <mat-spinner diameter="16" />
+                      } @else {
+                        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+                          delete_outline
+                        </mat-icon>
+                      }
+                    </button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </article>
+    }
+  </section>
+</section>

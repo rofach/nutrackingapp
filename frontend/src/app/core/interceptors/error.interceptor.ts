@@ -1,10 +1,12 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { ApiErrorDto } from '../models/auth.models';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
+
+export const SKIP_GLOBAL_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 const ANONYMOUS_AUTH_PATHS = [
   '/api/v1/auth/login',
@@ -88,6 +90,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (error instanceof HttpErrorResponse) {
         const apiError = extractApiError(error);
         const isAnonymousAuthRequest = ANONYMOUS_AUTH_PATHS.some((path) => req.url.includes(path));
+        const skipGlobalToast = req.context.get(SKIP_GLOBAL_ERROR_TOAST);
 
         if (error.status === 401 && !isAnonymousAuthRequest) {
           authService.clearSession();
@@ -100,7 +103,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
               queryParams: { returnUrl: router.url },
             });
           }
-        } else if (!isAnonymousAuthRequest || error.status === 0 || error.status >= 500) {
+        } else if (
+          !skipGlobalToast &&
+          (!isAnonymousAuthRequest || error.status === 0 || error.status >= 500)
+        ) {
           notificationService.showError(apiError.message, apiError.code);
         }
       }
