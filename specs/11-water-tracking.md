@@ -28,8 +28,7 @@
 ### 2.2 Entry Deletion
 
 - `DELETE /api/v1/water-tracking/entries/{id}` looks up the entry by `Id`:
-  - Returns `404 Not Found` (`WaterIntakeEntryNotFound`) if no entry exists with that `Id`.
-  - Returns `403 Forbidden` (`WaterTracking.Forbidden`) if `ICurrentUserService` is active and the entry belongs to another user.
+  - Returns `404 Not Found` (`WaterIntakeEntryNotFound`) if no entry exists with that `Id` or if `ICurrentUserService` is active and the entry belongs to another user.
   - Otherwise removes the entry via `IWaterIntakeRepository.DeleteAsync` and returns `204 No Content`.
 
 ### 2.3 Daily Hydration Progress Calculation
@@ -49,7 +48,7 @@ Because totals are aggregated dynamically from persisted entries on read, adding
 
 - `WaterTrackingController` requires authentication (`[Authorize]`, returning `401 Unauthorized` without a valid Bearer JWT).
 - Consistent with `FoodDiaryService`, `WaterTrackingService` accepts an optional `ICurrentUserService?`:
-  - When `ICurrentUserService` is present, unauthenticated calls return `Error.Unauthorized("Auth.Unauthorized", "Authentication is required.")`, created entries are bound to `UserId = currentUserService.UserId.Value`, daily queries filter by `UserId`, and cross-user deletions return `Error.Forbidden("WaterTracking.Forbidden", ...)`.
+  - When `ICurrentUserService` is present, unauthenticated calls return `Error.Unauthorized("Auth.Unauthorized", "Authentication is required.")`, created entries are bound to `UserId = currentUserService.UserId.Value`, daily queries filter by `UserId`, and cross-user deletions return `Error.NotFound("WaterIntakeEntryNotFound", ...)`.
   - When `ICurrentUserService` is `null` (isolated service unit tests), `UserId` defaults to `Guid.Empty`.
 
 ---
@@ -84,8 +83,7 @@ Implemented via **FluentValidation** (`CreateWaterIntakeEntryDtoValidator` and `
 |---|---|---|
 | Validation failure (`AmountMl <= 0`, `AmountMl > 5000`, invalid `DailyGoalMl`, etc.) | `Error.Validation(propertyName, message)` | `400 Bad Request` |
 | Unauthenticated user | `Error.Unauthorized("Auth.Unauthorized", "Authentication is required.")` | `401 Unauthorized` |
-| Deleting another user's entry | `Error.Forbidden("WaterTracking.Forbidden", "You do not have permission to access this water intake entry.")` | `403 Forbidden` |
-| Water intake entry with `id` does not exist | `Error.NotFound("WaterIntakeEntryNotFound", "Water intake entry with ID '{id}' was not found.")` | `404 Not Found` |
+| Water intake entry with `id` does not exist or belongs to another user | `Error.NotFound("WaterIntakeEntryNotFound", "Water intake entry with ID '{id}' was not found.")` | `404 Not Found` |
 
 ---
 
@@ -200,8 +198,7 @@ Deletes an existing water intake entry by `id` (`Guid`).
 |---|---|
 | `204 No Content` | Entry deleted (`result.ToActionResult()`) |
 | `401 Unauthorized` | Missing or invalid Bearer token |
-| `403 Forbidden` | Entry belongs to a different user |
-| `404 Not Found` | Entry with `id` does not exist (`code = "WaterIntakeEntryNotFound"`) |
+| `404 Not Found` | Entry with `id` does not exist or belongs to a different user (`code = "WaterIntakeEntryNotFound"`) |
 
 ---
 

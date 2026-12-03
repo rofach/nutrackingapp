@@ -32,7 +32,6 @@ public class WaterTrackingController : ControllerBase
     [HttpDelete("entries/{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> DeleteEntry(Guid id, CancellationToken cancellationToken)
     {

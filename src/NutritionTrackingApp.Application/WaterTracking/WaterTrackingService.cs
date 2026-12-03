@@ -89,11 +89,8 @@ public sealed class WaterTrackingService : IWaterTrackingService
             return Result.Failure(Error.Unauthorized("Auth.Unauthorized", "Authentication is required."));
 
         var entry = await _waterIntakeRepository.GetByIdAsync(id, cancellationToken);
-        if (entry is null)
+        if (entry is null || (_currentUserService?.UserId is not null && entry.UserId != _currentUserService.UserId.Value))
             return Result.Failure(Error.NotFound("WaterIntakeEntryNotFound", $"Water intake entry with ID '{id}' was not found."));
-
-        if (_currentUserService?.UserId is not null && entry.UserId != _currentUserService.UserId.Value)
-            return Result.Failure(Error.Forbidden("WaterTracking.Forbidden", "You do not have permission to access this water intake entry."));
 
         await _waterIntakeRepository.DeleteAsync(entry, cancellationToken);
         return Result.Success();
