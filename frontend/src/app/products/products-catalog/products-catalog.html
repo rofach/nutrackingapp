@@ -5,61 +5,110 @@
         Каталог продуктів
       </h1>
       <p class="m-0 mt-0.5 text-[12px] sm:text-[13px] text-[var(--nf-muted)]">
-        Пошук продуктів у базі та перегляд калорійності і БЖВ на 100 г
+        Єдиний пошук у локальній базі та зовнішніх API з переглядом калорійності і БЖВ на 100 г
       </p>
     </div>
 
-    <div
-      class="bg-[var(--nf-border)] px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-[4px] text-[12px] sm:text-[13px] font-bold text-[var(--nf-text-secondary)]"
-      aria-live="polite"
-    >
-      @if (isLoading()) {
-        Завантаження...
-      } @else {
-        Продуктів у списку: {{ products().length }}
-      }
+    <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+      <div
+        class="bg-[var(--nf-border)] px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-[8px] text-[12px] sm:text-[13px] font-bold text-[var(--nf-text-secondary)]"
+        aria-live="polite"
+      >
+        @if (isLocalLoading()) {
+          Завантаження...
+        } @else {
+          Продуктів у списку: {{ products().length }}
+        }
+      </div>
+
+      <button
+        type="button"
+        class="action-btn gap-1.5"
+        (click)="openCreateProductModal()"
+      >
+        <mat-icon fontSet="material-symbols-outlined" class="!w-[18px] !h-[18px] !text-[18px]" aria-hidden="true">
+          add
+        </mat-icon>
+        <span>Додати продукт</span>
+      </button>
     </div>
   </header>
 
-  <div class="search-sticky-wrapper flex flex-col gap-2">
-    <label
-      for="product-search-input"
-      class="text-[13px] font-bold text-[var(--nf-text-secondary)]"
-    >
-      Пошук продукту в базі
-    </label>
-
-    <div class="search-field">
-      <mat-icon
-        fontSet="material-symbols-outlined"
-        class="search-field__leading-icon"
-        aria-hidden="true"
-      >
-        search
-      </mat-icon>
-
-      <input
-        id="product-search-input"
-        type="search"
-        inputmode="search"
-        enterkeyhint="search"
-        [formControl]="searchControl"
-        placeholder="Курка, вівсянка, йогурт..."
-        autocomplete="off"
-        class="search-field__input"
-        aria-label="Пошук продукту в базі"
-      />
-
-      @if (hasSearchQuery()) {
-        <button
-          type="button"
-          (click)="clearSearch()"
-          class="search-field__clear"
-          aria-label="Очистити пошук"
+  <div class="search-sticky-wrapper flex flex-col gap-2.5">
+    <div class="flex flex-col gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label
+          for="product-search-input"
+          class="text-[13px] font-bold text-[var(--nf-text-secondary)]"
         >
-          <mat-icon fontSet="material-symbols-outlined">cancel</mat-icon>
-        </button>
-      }
+          Пошук продукту
+        </label>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="filter-toggle-btn"
+            [class.filter-toggle-btn--active]="localOnly()"
+            [attr.aria-pressed]="localOnly()"
+            (click)="toggleLocalOnly()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+              {{ localOnly() ? 'check_box' : 'check_box_outline_blank' }}
+            </mat-icon>
+            <span>Тільки локальна БД</span>
+          </button>
+
+          <button
+            type="button"
+            class="filter-toggle-btn"
+            [class.filter-toggle-btn--active]="excludeRestricted()"
+            [attr.aria-pressed]="excludeRestricted()"
+            (click)="toggleExcludeRestricted()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+              {{ excludeRestricted() ? 'check_box' : 'check_box_outline_blank' }}
+            </mat-icon>
+            <span>Приховати з обмеженнями</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="search-field">
+        <mat-icon
+          fontSet="material-symbols-outlined"
+          class="search-field__leading-icon"
+          aria-hidden="true"
+        >
+          search
+        </mat-icon>
+
+        <input
+          id="product-search-input"
+          type="search"
+          inputmode="search"
+          enterkeyhint="search"
+          [formControl]="searchControl"
+          [placeholder]="
+            localOnly()
+              ? 'Пошук лише у локальній базі...'
+              : 'Курка, вода, вівсянка, йогурт...'
+          "
+          autocomplete="off"
+          class="search-field__input"
+          aria-label="Пошук продукту"
+        />
+
+        @if (hasSearchQuery()) {
+          <button
+            type="button"
+            (click)="clearSearch()"
+            class="search-field__clear"
+            aria-label="Очистити пошук"
+          >
+            <mat-icon fontSet="material-symbols-outlined">cancel</mat-icon>
+          </button>
+        }
+      </div>
     </div>
 
     <div class="h-1">
@@ -68,6 +117,53 @@
       }
     </div>
   </div>
+
+  @if (isExternalLoading()) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] border border-emerald-200 bg-emerald-50 text-emerald-900 text-[13px] font-medium"
+    >
+      <mat-spinner diameter="16" class="shrink-0" />
+      @if (externalRetryAttempt() > 1) {
+        <span>
+          Зовнішній сервіс тимчасово недоступний — повторна спроба {{ externalRetryAttempt() }} з {{ externalMaxAttempts }}...
+        </span>
+      } @else {
+        <span>Завантаження додаткових результатів із зовнішніх сервісів (OpenFoodFacts / Spoonacular)...</span>
+      }
+    </div>
+  } @else if (externalErrorMessage(); as extError) {
+    <div
+      role="alert"
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-[10px] border border-amber-300 bg-amber-50 text-amber-950"
+    >
+      <div class="flex items-start sm:items-center gap-2.5">
+        <mat-icon fontSet="material-symbols-outlined" class="text-amber-700 shrink-0" aria-hidden="true">
+          cloud_off
+        </mat-icon>
+        <div class="text-[13px]">
+          <p class="m-0 font-semibold">{{ extError }}</p>
+          @if (products().length > 0) {
+            <p class="m-0 mt-0.5 text-[12px] text-amber-800">
+              Показано результати з локальної бази даних.
+            </p>
+          }
+        </div>
+      </div>
+
+      <button
+        type="button"
+        (click)="retryExternalSearch()"
+        class="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 rounded-[8px] border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-[13px] font-semibold cursor-pointer shrink-0"
+      >
+        <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+          refresh
+        </mat-icon>
+        <span>Повторити спробу</span>
+      </button>
+    </div>
+  }
 
   @if (selectedProduct(); as selected) {
     <section
@@ -121,13 +217,13 @@
       </div>
       <button
         type="button"
-        (click)="retry()"
+        (click)="retryLocalSearch()"
         class="action-btn w-full sm:w-auto shrink-0"
       >
-        Спробувати ще раз
+        Повторити спробу
       </button>
     </div>
-  } @else if (isLoading() && products().length === 0) {
+  } @else if (isLocalLoading() && products().length === 0) {
     <div
       role="status"
       aria-live="polite"
@@ -138,7 +234,7 @@
         Завантаження каталогу продуктів...
       </p>
     </div>
-  } @else if (products().length === 0) {
+  } @else if (products().length === 0 && !isExternalLoading()) {
     <div
       role="status"
       aria-live="polite"
@@ -155,7 +251,11 @@
         Продуктів не знайдено
       </p>
       <p class="m-0 text-[13px] text-[var(--nf-muted)]">
-        Спробуйте змінити пошуковий запит або очистити фільтр.
+        @if (localOnly() && hasTrimmedQuery()) {
+          У локальній базі збігів немає. Вимкніть «Тільки локальна БД», щоб шукати в зовнішніх API, або додайте продукт.
+        } @else {
+          Спробуйте змінити пошуковий запит, очистити фільтр або додайте власний продукт.
+        }
       </p>
       @if (hasSearchQuery()) {
         <button
@@ -167,13 +267,15 @@
         </button>
       }
     </div>
-  } @else {
-    <div class="flex flex-col gap-2.5 sm:gap-3" [class.opacity-60]="isLoading()">
-      @for (product of products(); track product.id) {
+  } @else if (products().length > 0) {
+    <div class="flex flex-col gap-2.5 sm:gap-3" [class.opacity-70]="isLocalLoading()">
+      @for (product of products(); track getProductKey(product)) {
         <app-product-card
           [product]="product"
-          [selected]="selectedProductId() === product.id"
+          [selected]="selectedProductKey() === getProductKey(product)"
+          [importing]="isImporting(product)"
           (selectProduct)="onSelectProduct($event)"
+          (importProduct)="onImportProduct($event)"
         />
       }
     </div>
