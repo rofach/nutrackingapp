@@ -38,4 +38,17 @@ public class FoodDiaryController : ControllerBase
         var result = await _foodDiaryService.DeleteEntryAsync(id, cancellationToken);
         return result.ToActionResult();
     }
+
+    [HttpPost("meals/duplicate")]
+    [ProducesResponseType(typeof(IReadOnlyList<FoodDiaryEntryResponseDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMeal(
+        [FromBody] DuplicateMealDto dto,
+        CancellationToken cancellationToken)
+    {
+        var result = await _foodDiaryService.DuplicateMealAsync(dto, cancellationToken);
+        return result.ToCreatedResult();
+    }
 }

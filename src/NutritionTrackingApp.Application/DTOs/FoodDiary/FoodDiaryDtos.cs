@@ -9,6 +9,13 @@ public record CreateFoodDiaryEntryDto(
     double WeightGrams
 );
 
+public record DuplicateMealDto(
+    DateOnly SourceDate,
+    MealType SourceMealType,
+    DateOnly TargetDate,
+    MealType? TargetMealType = null
+);
+
 public record FoodDiaryEntryResponseDto(
     Guid Id,
     Guid ProductId,

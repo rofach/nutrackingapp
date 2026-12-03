@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NutritionTrackingApp.Domain.Entities;
+using NutritionTrackingApp.Domain.Enums;
 using NutritionTrackingApp.Domain.Interfaces;
 using NutritionTrackingApp.Infrastructure.Data;
 
@@ -88,11 +89,43 @@ public class FoodDiaryRepository : IFoodDiaryRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<FoodDiaryEntry>> GetByDateAndMealTypeAsync(DateOnly date, MealType mealType, Guid? userId = null, CancellationToken cancellationToken = default)
+    {
+        var query = _context.FoodDiaryEntries
+            .AsNoTracking()
+            .Where(e => e.Date == date && e.MealType == mealType);
+
+        if (userId.HasValue)
+        {
+            query = query.Where(e => e.UserId == userId.Value);
+        }
+
+        return await query
+            .OrderBy(e => e.CreatedAt)
+            .ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)
     {
         await _context.FoodDiaryEntries.AddAsync(entry, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         return entry;
+    }
+
+    public async Task<IReadOnlyList<FoodDiaryEntry>> AddRangeAsync(IEnumerable<FoodDiaryEntry> entries, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        var entryList = entries.ToList();
+        if (entryList.Count == 0)
+        {
+            return entryList;
+        }
+
+        await _context.FoodDiaryEntries.AddRangeAsync(entryList, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+        return entryList;
     }
 
     public async Task<FoodDiaryEntry> UpdateAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default)

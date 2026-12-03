@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Domain.Common;
@@ -11,21 +12,23 @@ namespace NutritionTrackingApp.Application.Services.FoodDiary;
 public interface IFoodDiaryService
 {
     Task<Result<FoodDiaryEntryResponseDto>> CreateEntryAsync(CreateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default);
     Task<Result> DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
-public class FoodDiaryService : IFoodDiaryService
+public sealed class FoodDiaryService : IFoodDiaryService
 {
     private readonly IFoodDiaryRepository _foodDiaryRepository;
     private readonly IProductRepository _productRepository;
     private readonly IValidator<CreateFoodDiaryEntryDto> _validator;
+    private readonly IValidator<DuplicateMealDto> _duplicateMealValidator;
     private readonly ICurrentUserService? _currentUserService;
 
     public FoodDiaryService(
         IFoodDiaryRepository foodDiaryRepository,
         IProductRepository productRepository,
         IValidator<CreateFoodDiaryEntryDto> validator)
-        : this(foodDiaryRepository, productRepository, validator, null)
+        : this(foodDiaryRepository, productRepository, validator, new DuplicateMealDtoValidator(), null)
     {
     }
 
@@ -34,10 +37,22 @@ public class FoodDiaryService : IFoodDiaryService
         IProductRepository productRepository,
         IValidator<CreateFoodDiaryEntryDto> validator,
         ICurrentUserService? currentUserService)
+        : this(foodDiaryRepository, productRepository, validator, new DuplicateMealDtoValidator(), currentUserService)
     {
-        _foodDiaryRepository = foodDiaryRepository;
-        _productRepository = productRepository;
-        _validator = validator;
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public FoodDiaryService(
+        IFoodDiaryRepository foodDiaryRepository,
+        IProductRepository productRepository,
+        IValidator<CreateFoodDiaryEntryDto> validator,
+        IValidator<DuplicateMealDto> duplicateMealValidator,
+        ICurrentUserService? currentUserService)
+    {
+        _foodDiaryRepository = foodDiaryRepository ?? throw new ArgumentNullException(nameof(foodDiaryRepository));
+        _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
+        _validator = validator ?? throw new ArgumentNullException(nameof(validator));
+        _duplicateMealValidator = duplicateMealValidator ?? throw new ArgumentNullException(nameof(duplicateMealValidator));
         _currentUserService = currentUserService;
     }
 
@@ -100,6 +115,55 @@ public class FoodDiaryService : IFoodDiaryService
 
         await _foodDiaryRepository.DeleteAsync(entry, cancellationToken);
         return Result.Success();
+    }
+
+    public async Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default)
+    {
+        if (_currentUserService is not null &&
+            (!_currentUserService.IsAuthenticated || !_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty))
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Unauthorized("Auth.Unauthorized", "Authentication is required."));
+
+        if (dto is null)
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Validation("Body", "Request body cannot be null."));
+
+        var validationResult = await _duplicateMealValidator.ValidateAsync(dto, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            var firstError = validationResult.Errors[0];
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Validation(firstError.PropertyName, firstError.ErrorMessage));
+        }
+
+        var sourceEntries = await _foodDiaryRepository.GetByDateAndMealTypeAsync(
+            dto.SourceDate,
+            dto.SourceMealType,
+            _currentUserService?.UserId,
+            cancellationToken);
+
+        if (sourceEntries.Count == 0)
+        {
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(
+                Error.NotFound(
+                    "FoodDiaryMealNotFound",
+                    $"No food diary entries were found for {dto.SourceDate:yyyy-MM-dd} ({dto.SourceMealType})."));
+        }
+
+        var targetMealType = dto.TargetMealType ?? dto.SourceMealType;
+        var duplicatedEntries = sourceEntries.Select(source => new FoodDiaryEntry
+        {
+            UserId = _currentUserService?.UserId ?? source.UserId,
+            ProductId = source.ProductId,
+            ProductName = source.ProductName,
+            Date = dto.TargetDate,
+            MealType = targetMealType,
+            WeightGrams = source.WeightGrams,
+            Calories = source.Calories,
+            ProteinGrams = source.ProteinGrams,
+            FatGrams = source.FatGrams,
+            CarbsGrams = source.CarbsGrams
+        }).ToList();
+
+        var created = await _foodDiaryRepository.AddRangeAsync(duplicatedEntries, cancellationToken);
+        return Result.Success<IReadOnlyList<FoodDiaryEntryResponseDto>>(created.Select(MapToDto).ToList());
     }
 
     private static double Scale(double valuePer100g, double weightGrams) =>
