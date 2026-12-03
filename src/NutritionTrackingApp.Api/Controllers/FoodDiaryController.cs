@@ -30,6 +30,21 @@ public class FoodDiaryController : ControllerBase
         return result.ToCreatedResult();
     }
 
+    [HttpPut("entries/{id:guid}")]
+    [ProducesResponseType(typeof(FoodDiaryEntryResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<FoodDiaryEntryResponseDto>> UpdateEntry(
+        Guid id,
+        [FromBody] UpdateFoodDiaryEntryDto dto,
+        CancellationToken cancellationToken)
+    {
+        var result = await _foodDiaryService.UpdateEntryAsync(id, dto, cancellationToken);
+        return result.ToActionResult();
+    }
+
     [HttpDelete("entries/{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
