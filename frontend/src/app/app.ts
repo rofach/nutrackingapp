@@ -6,6 +6,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/auth.service';
 import { LoadingService } from './core/services/loading.service';
 import { NotificationService } from './core/services/notification.service';
+import { ProfileService } from './core/services/profile.service';
 
 interface NavItem {
   label: string;
@@ -31,6 +32,7 @@ export class App {
   protected readonly authService = inject(AuthService);
   protected readonly loadingService = inject(LoadingService);
   protected readonly notificationService = inject(NotificationService);
+  private readonly profileService = inject(ProfileService);
 
   protected readonly userDisplayName = computed(() => {
     const user = this.authService.currentUser();
@@ -57,6 +59,7 @@ export class App {
 
   protected onLogout(): void {
     this.notificationService.clear();
+    this.profileService.clearProfile();
     this.authService.logout();
   }
 }
