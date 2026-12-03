@@ -7,6 +7,7 @@ import {
   CreateProductRequest,
   EMPTY_PRODUCT_ID,
   ImportExternalProductRequest,
+  PagedResult,
   Product,
 } from './product.model';
 
@@ -94,6 +95,28 @@ export class ProductService {
     }
 
     return this.http.get<Product[]>(this.baseUrl, { params });
+  }
+
+  getProductsPaged(options?: {
+    searchTerm?: string;
+    excludeRestricted?: boolean;
+    page?: number;
+    pageSize?: number;
+  }): Observable<PagedResult<Product>> {
+    const trimmed = options?.searchTerm?.trim() ?? '';
+    let params = new HttpParams()
+      .set('page', String(options?.page ?? 1))
+      .set('pageSize', String(options?.pageSize ?? 12));
+
+    if (trimmed.length > 0) {
+      params = params.set('searchTerm', trimmed);
+    }
+
+    if (options?.excludeRestricted) {
+      params = params.set('excludeRestricted', 'true');
+    }
+
+    return this.http.get<PagedResult<Product>>(`${this.baseUrl}/paged`, { params });
   }
 
   searchProductsAggregated(

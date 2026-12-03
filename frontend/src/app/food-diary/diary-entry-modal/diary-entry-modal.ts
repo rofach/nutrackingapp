@@ -18,6 +18,7 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  finalize,
   map,
   merge,
   of,
@@ -47,12 +48,15 @@ export interface DiaryEntryModalData {
   date: string;
   mealType?: MealType;
   entry?: FoodDiaryEntryResponseDto;
+  preselectedProduct?: Product;
 }
 
 interface ModalSearchContext {
   term: string;
   localOnly: boolean;
 }
+
+const MODAL_PAGE_SIZE = 10;
 
 function validWeightValidator(control: AbstractControl): ValidationErrors | null {
   const raw = control.value;
@@ -122,7 +126,9 @@ export class DiaryEntryModal {
   }));
 
   protected readonly searchControl = new FormControl(
-    this.isEditMode ? (this.data.entry?.productName ?? '') : '',
+    this.isEditMode
+      ? (this.data.entry?.productName ?? '')
+      : (this.data.preselectedProduct?.name ?? ''),
     { nonNullable: true },
   );
 
@@ -154,7 +160,12 @@ export class DiaryEntryModal {
 
   protected readonly localOnly = signal<boolean>(false);
   protected readonly localProducts = signal<Product[]>([]);
-  protected readonly products = signal<Product[]>([]);
+  protected readonly allMergedProducts = signal<Product[]>([]);
+  protected readonly localPage = signal<number>(1);
+  protected readonly serverHasNextPage = signal<boolean>(false);
+  protected readonly totalServerCount = signal<number>(0);
+  protected readonly visibleLimit = signal<number>(MODAL_PAGE_SIZE);
+  protected readonly isLoadingMore = signal<boolean>(false);
   protected readonly isSearching = signal<boolean>(true);
   protected readonly isExternalSearching = signal<boolean>(false);
   protected readonly externalRetryAttempt = signal<number>(1);
@@ -162,13 +173,33 @@ export class DiaryEntryModal {
   protected readonly searchError = signal<string | null>(null);
   protected readonly externalSearchError = signal<string | null>(null);
   protected readonly selectedProduct = signal<Product | null>(
-    this.isEditMode && this.data.entry ? buildFallbackProductFromEntry(this.data.entry) : null,
+    this.isEditMode && this.data.entry
+      ? buildFallbackProductFromEntry(this.data.entry)
+      : (this.data.preselectedProduct ?? null),
   );
   protected readonly productValidationError = signal<boolean>(false);
   protected readonly isSubmitting = signal<boolean>(false);
   protected readonly submitError = signal<ApiErrorDto | null>(null);
 
   protected readonly hasSearchQuery = computed(() => this.searchQuery().trim().length > 0);
+  protected readonly isDualSearchMode = computed(
+    () => this.hasSearchQuery() && !this.localOnly(),
+  );
+
+  protected readonly products = computed(() => {
+    if (this.isDualSearchMode()) {
+      return this.allMergedProducts().slice(0, this.visibleLimit());
+    }
+    return this.localProducts();
+  });
+
+  protected readonly hasMoreProducts = computed(() => {
+    if (this.isDualSearchMode()) {
+      return this.allMergedProducts().length > this.visibleLimit();
+    }
+    return this.serverHasNextPage();
+  });
+
   protected readonly isSelectedProductInList = computed(() => {
     const selected = this.selectedProduct();
     if (!selected) {
@@ -219,25 +250,52 @@ export class DiaryEntryModal {
         tap(() => {
           this.isSearching.set(true);
           this.searchError.set(null);
+          this.localPage.set(1);
+          this.visibleLimit.set(MODAL_PAGE_SIZE);
         }),
-        switchMap(({ term }) =>
-          this.productService.getProducts(term).pipe(
+        switchMap(({ term, localOnly }) => {
+          if (term.length === 0 || localOnly) {
+            return this.productService
+              .getProductsPaged({ searchTerm: term, page: 1, pageSize: MODAL_PAGE_SIZE })
+              .pipe(
+                map((paged) => ({
+                  items: paged.items,
+                  hasNext: paged.hasNextPage,
+                  total: paged.totalCount,
+                })),
+                catchError((error: unknown) => {
+                  this.searchError.set(extractApiError(error).message);
+                  return of<{ items: Product[]; hasNext: boolean; total: number } | null>(null);
+                }),
+              );
+          }
+
+          return this.productService.getProducts(term).pipe(
+            map((items) => ({
+              items,
+              hasNext: false,
+              total: items.length,
+            })),
             catchError((error: unknown) => {
               this.searchError.set(extractApiError(error).message);
-              return of<Product[] | null>(null);
+              return of<{ items: Product[]; hasNext: boolean; total: number } | null>(null);
             }),
-          ),
-        ),
+          );
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((localItems) => {
-        if (localItems !== null) {
-          this.localProducts.set(localItems);
+      .subscribe((res) => {
+        if (res !== null) {
+          this.localProducts.set(res.items);
+          this.serverHasNextPage.set(res.hasNext);
+          this.totalServerCount.set(res.total);
+
           const merged =
             !this.localOnly() && this.hasSearchQuery()
-              ? mergeUniqueProducts(localItems, this.latestExternalResults)
-              : localItems;
-          this.applySearchList(merged);
+              ? mergeUniqueProducts(res.items, this.latestExternalResults)
+              : res.items;
+          this.allMergedProducts.set(merged);
+          this.syncSelectedProductFromList(merged);
         }
         this.isSearching.set(false);
       });
@@ -291,7 +349,8 @@ export class DiaryEntryModal {
         if (result && result.key === this.activeExternalTermKey && !this.localOnly()) {
           this.latestExternalResults = result.items;
           const merged = mergeUniqueProducts(this.localProducts(), result.items);
-          this.applySearchList(merged);
+          this.allMergedProducts.set(merged);
+          this.syncSelectedProductFromList(merged);
         }
         this.isExternalSearching.set(false);
       });
@@ -311,10 +370,47 @@ export class DiaryEntryModal {
       this.latestExternalResults = [];
       this.externalSearchError.set(null);
       this.isExternalSearching.set(false);
-      this.applySearchList(this.localProducts());
+      this.localSearchTrigger$.next(ctx);
       return;
     }
+    this.localSearchTrigger$.next(ctx);
     this.externalSearchTrigger$.next(ctx);
+  }
+
+  protected loadMore(): void {
+    if (this.isLoadingMore() || !this.hasMoreProducts()) {
+      return;
+    }
+
+    if (this.isDualSearchMode()) {
+      this.visibleLimit.update((limit) => limit + MODAL_PAGE_SIZE);
+      return;
+    }
+
+    const nextPage = this.localPage() + 1;
+    const term = this.searchControl.value.trim();
+    this.isLoadingMore.set(true);
+
+    this.productService
+      .getProductsPaged({ searchTerm: term, page: nextPage, pageSize: MODAL_PAGE_SIZE })
+      .pipe(
+        finalize(() => this.isLoadingMore.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (paged) => {
+          this.localPage.set(paged.page);
+          this.serverHasNextPage.set(paged.hasNextPage);
+          this.totalServerCount.set(paged.totalCount);
+          const merged = mergeUniqueProducts(this.localProducts(), paged.items);
+          this.localProducts.set(merged);
+          this.allMergedProducts.set(merged);
+          this.syncSelectedProductFromList(merged);
+        },
+        error: () => {
+          // Global errorInterceptor displays toast.
+        },
+      });
   }
 
   protected selectProduct(product: Product): void {
@@ -446,8 +542,7 @@ export class DiaryEntryModal {
       });
   }
 
-  private applySearchList(nextItems: Product[]): void {
-    this.products.set(nextItems);
+  private syncSelectedProductFromList(nextItems: Product[]): void {
     const currentSelected = this.selectedProduct();
     if (currentSelected) {
       const currentKey = this.getProductKey(currentSelected);
