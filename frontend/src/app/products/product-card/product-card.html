@@ -1,6 +1,8 @@
-<button
-  type="button"
+<div
+  role="button"
+  tabindex="0"
   (click)="onSelect()"
+  (keydown)="onCardKeydown($event)"
   [attr.aria-pressed]="selected()"
   [class.dish-card--selected]="selected()"
   class="dish-card w-full text-left"
@@ -10,8 +12,8 @@
       <mat-icon fontSet="material-symbols-outlined">{{ categoryIcon() }}</mat-icon>
     </div>
 
-    <div class="flex-1 min-w-0 flex flex-col gap-0.5 sm:gap-1.5">
-      <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+    <div class="flex-1 min-w-0 flex flex-col gap-1 sm:gap-1.5">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3
           class="m-0 text-[15px] font-bold leading-snug break-words"
           [class.text-white]="selected()"
@@ -19,16 +21,47 @@
         >
           {{ product().name }}
         </h3>
-        @if (product().category) {
-          <span
-            class="text-[12px] font-medium"
-            [class.text-[#064e3b]]="selected()"
-            [class.text-[var(--nf-muted)]]="!selected()"
-          >
+
+        <span
+          class="text-[12px] font-medium"
+          [class.text-[#064e3b]]="selected()"
+          [class.text-[var(--nf-muted)]]="!selected()"
+        >
+          @if (product().category) {
             {{ product().category }} • 100 г
+          } @else {
+            100 г
+          }
+        </span>
+
+        @if (externalSourceLabel(); as sourceLabel) {
+          <span
+            class="source-badge"
+            [class.source-badge--selected]="selected()"
+            [attr.title]="'Зовнішнє джерело: ' + sourceLabel"
+          >
+            <mat-icon fontSet="material-symbols-outlined" class="!w-3.5 !h-3.5 !text-[14px]" aria-hidden="true">
+              public
+            </mat-icon>
+            {{ sourceLabel }}
           </span>
         }
       </div>
+
+      @if (restrictionLabelsText(); as restrictionsText) {
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="restriction-warning-badge" role="note">
+            <mat-icon
+              fontSet="material-symbols-outlined"
+              class="!w-3.5 !h-3.5 !text-[14px] shrink-0"
+              aria-hidden="true"
+            >
+              warning_amber
+            </mat-icon>
+            <span>Обмеження: {{ restrictionsText }}</span>
+          </span>
+        </div>
+      }
 
       <div class="hidden sm:flex flex-wrap items-center gap-2 text-[12px]">
         <span class="macro-pill" [class.macro-pill--selected]="selected()">
@@ -43,14 +76,38 @@
       </div>
     </div>
 
-    <div class="calorie-badge shrink-0" [class.calorie-badge--selected]="selected()">
-      {{ product().calories | number: '1.0-1' }} ккал
+    <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2 shrink-0">
+      @if (canImport()) {
+        <button
+          type="button"
+          class="import-btn"
+          [class.import-btn--selected]="selected()"
+          [disabled]="importing()"
+          (click)="onImport($event)"
+        >
+          @if (importing()) {
+            <mat-spinner diameter="14" aria-hidden="true" />
+            <span>Імпорт...</span>
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+              download
+            </mat-icon>
+            <span>Імпортувати</span>
+          }
+        </button>
+      }
+
+      <div class="calorie-badge shrink-0" [class.calorie-badge--selected]="selected()">
+        {{ product().calories | number: '1.0-1' }} ккал
+      </div>
     </div>
   </div>
 
-  <div class="grid grid-cols-3 gap-1.5 w-full pt-2 border-t sm:hidden text-[12px]"
-       [class.border-white/25]="selected()"
-       [class.border-[var(--nf-border)]]="!selected()">
+  <div
+    class="grid grid-cols-3 gap-1.5 w-full pt-2 border-t sm:hidden text-[12px]"
+    [class.border-white/25]="selected()"
+    [class.border-[var(--nf-border)]]="!selected()"
+  >
     <span class="macro-pill justify-center" [class.macro-pill--selected]="selected()">
       <strong>Б:</strong> {{ product().proteinGrams | number: '1.0-1' }} г
     </span>
@@ -61,4 +118,4 @@
       <strong>В:</strong> {{ product().carbsGrams | number: '1.0-1' }} г
     </span>
   </div>
-</button>
+</div>

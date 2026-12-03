@@ -64,6 +64,90 @@
   color: #ffffff;
 }
 
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.source-badge--selected {
+  background-color: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 35%);
+  color: #ffffff;
+}
+
+.restriction-warning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.import-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--nf-primary);
+  background-color: #ecfdf5;
+  color: #047857;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
+
+  &:hover:not(:disabled) {
+    background-color: #d1fae5;
+  }
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nf-primary);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 640px) {
+    height: 32px;
+    padding: 0 12px;
+  }
+}
+
+.import-btn--selected {
+  border-color: #ffffff;
+  background-color: rgb(255 255 255 / 92%);
+  color: #065f46;
+
+  &:hover:not(:disabled) {
+    background-color: #ffffff;
+  }
+}
+
 .macro-pill {
   display: inline-flex;
   align-items: center;
