@@ -20,7 +20,13 @@ import {
   tap,
 } from 'rxjs';
 import { extractApiError } from '../../core/interceptors/error.interceptor';
+import { MealType } from '../../core/models/profile.models';
 import { NotificationService } from '../../core/services/notification.service';
+import {
+  DiaryEntryModal,
+  DiaryEntryModalData,
+} from '../../food-diary/diary-entry-modal/diary-entry-modal';
+import { FoodDiaryEntryResponseDto } from '../../food-diary/food-diary.models';
 import { CreateProductModal } from '../create-product-modal/create-product-modal';
 import {
   EXTERNAL_SEARCH_MAX_ATTEMPTS,
@@ -28,12 +34,63 @@ import {
   ProductService,
 } from '../product';
 import { ProductCard } from '../product-card/product-card';
-import { EMPTY_PRODUCT_ID, Product } from '../product.model';
+import { EMPTY_PRODUCT_ID, PagedResult, Product } from '../product.model';
 
 interface SearchContext {
   term: string;
   localOnly: boolean;
   excludeRestricted: boolean;
+  page: number;
+  pageSize: number;
+}
+
+type PageToken = number | 'ellipsis';
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getDefaultMealTypeForNow(): MealType {
+  const hour = new Date().getHours();
+  if (hour < 11) {
+    return 'Breakfast';
+  }
+  if (hour < 16) {
+    return 'Lunch';
+  }
+  if (hour < 21) {
+    return 'Dinner';
+  }
+  return 'Snack';
+}
+
+function buildPageTokens(current: number, total: number): PageToken[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+
+  const tokens: PageToken[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+
+  if (start > 2) {
+    tokens.push('ellipsis');
+  }
+
+  for (let p = start; p <= end; p++) {
+    tokens.push(p);
+  }
+
+  if (end < total - 1) {
+    tokens.push('ellipsis');
+  }
+
+  tokens.push(total);
+  return tokens;
 }
 
 @Component({
@@ -59,13 +116,18 @@ export class ProductsCatalog {
 
   private readonly localFetchTrigger$ = new Subject<SearchContext>();
   private readonly externalFetchTrigger$ = new Subject<SearchContext>();
-  private pendingPrependProduct: Product | null = null;
   private activeExternalKey = '';
   private latestExternalForActiveKey: Product[] = [];
 
+  protected readonly pageSizeOptions: readonly number[] = [12, 24, 48];
+
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly localProducts = signal<Product[]>([]);
-  protected readonly products = signal<Product[]>([]);
+  protected readonly allMergedProducts = signal<Product[]>([]);
+  protected readonly currentPage = signal<number>(1);
+  protected readonly pageSize = signal<number>(12);
+  protected readonly serverTotalCount = signal<number>(0);
+  protected readonly serverTotalPages = signal<number>(0);
   protected readonly isLocalLoading = signal<boolean>(true);
   protected readonly isExternalLoading = signal<boolean>(false);
   protected readonly externalRetryAttempt = signal<number>(1);
@@ -82,16 +144,68 @@ export class ProductsCatalog {
     () => this.isLocalLoading() || this.isExternalLoading(),
   );
 
+  protected readonly hasSearchQuery = computed(() => this.currentQuery().length > 0);
+  protected readonly hasTrimmedQuery = computed(() => this.currentQuery().trim().length > 0);
+  protected readonly isDualSourceMode = computed(
+    () => this.hasTrimmedQuery() && !this.localOnly(),
+  );
+
+  protected readonly products = computed<Product[]>(() => {
+    if (this.isDualSourceMode()) {
+      const size = this.pageSize();
+      const page = this.currentPage();
+      const start = (page - 1) * size;
+      return this.allMergedProducts().slice(start, start + size);
+    }
+    return this.localProducts();
+  });
+
+  protected readonly totalCount = computed<number>(() =>
+    this.isDualSourceMode() ? this.allMergedProducts().length : this.serverTotalCount(),
+  );
+
+  protected readonly totalPages = computed<number>(() => {
+    if (this.isDualSourceMode()) {
+      const total = this.allMergedProducts().length;
+      return total === 0 ? 0 : Math.ceil(total / this.pageSize());
+    }
+    return this.serverTotalPages();
+  });
+
+  protected readonly hasPreviousPage = computed<boolean>(
+    () => this.currentPage() > 1 && this.totalCount() > 0,
+  );
+
+  protected readonly hasNextPage = computed<boolean>(
+    () => this.currentPage() < this.totalPages(),
+  );
+
+  protected readonly pageTokens = computed<PageToken[]>(() =>
+    buildPageTokens(this.currentPage(), this.totalPages()),
+  );
+
+  protected readonly displayRange = computed<{ start: number; end: number }>(() => {
+    const total = this.totalCount();
+    const visibleCount = this.products().length;
+    if (total === 0 || visibleCount === 0) {
+      return { start: 0, end: 0 };
+    }
+    const start = (this.currentPage() - 1) * this.pageSize() + 1;
+    const end = Math.min(total, start + visibleCount - 1);
+    return { start, end };
+  });
+
   protected readonly selectedProduct = computed(() => {
     const key = this.selectedProductKey();
     if (!key) {
       return null;
     }
-    return this.products().find((p) => this.getProductKey(p) === key) ?? null;
+    return (
+      this.products().find((p) => this.getProductKey(p) === key) ??
+      this.allMergedProducts().find((p) => this.getProductKey(p) === key) ??
+      null
+    );
   });
-
-  protected readonly hasSearchQuery = computed(() => this.currentQuery().length > 0);
-  protected readonly hasTrimmedQuery = computed(() => this.currentQuery().trim().length > 0);
 
   constructor() {
     const debouncedSearch$ = this.searchControl.valueChanges.pipe(
@@ -99,11 +213,14 @@ export class ProductsCatalog {
       map((raw) => raw.trim()),
       debounceTime(300),
       distinctUntilChanged(),
+      tap(() => this.currentPage.set(1)),
       map(
         (term): SearchContext => ({
           term,
           localOnly: this.localOnly(),
           excludeRestricted: this.excludeRestricted(),
+          page: 1,
+          pageSize: this.pageSize(),
         }),
       ),
     );
@@ -112,6 +229,8 @@ export class ProductsCatalog {
       term: '',
       localOnly: this.localOnly(),
       excludeRestricted: this.excludeRestricted(),
+      page: 1,
+      pageSize: this.pageSize(),
     };
 
     const sharedTriggers$ = merge(of(initialContext), debouncedSearch$);
@@ -122,37 +241,44 @@ export class ProductsCatalog {
           this.isLocalLoading.set(true);
           this.errorMessage.set(null);
         }),
-        switchMap(({ term, excludeRestricted }) =>
-          this.productService.getProducts(term, excludeRestricted).pipe(
-            catchError((err: unknown) => {
-              const apiError = extractApiError(err);
-              this.errorMessage.set(
-                apiError.code === 'NetworkError'
-                  ? apiError.message
-                  : apiError.message ||
-                      'Не вдалося завантажити каталог продуктів. Перевірте, чи запущений бекенд API.',
+        switchMap((ctx) => {
+          if (ctx.term.length === 0 || ctx.localOnly) {
+            return this.productService
+              .getProductsPaged({
+                searchTerm: ctx.term,
+                excludeRestricted: ctx.excludeRestricted,
+                page: ctx.page,
+                pageSize: ctx.pageSize,
+              })
+              .pipe(
+                map((paged) => ({ kind: 'paged' as const, paged })),
+                catchError((err: unknown) => {
+                  this.handleLocalLoadError(err);
+                  return of<null>(null);
+                }),
               );
-              return of<Product[] | null>(null);
-            }),
-          ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((localItems) => {
-        if (localItems !== null) {
-          let nextLocal = localItems;
-          if (this.pendingPrependProduct) {
-            const created = this.pendingPrependProduct;
-            this.pendingPrependProduct = null;
-            nextLocal = [created, ...localItems.filter((p) => p.id !== created.id)];
           }
 
-          this.localProducts.set(nextLocal);
-          const merged =
-            !this.localOnly() && this.hasTrimmedQuery()
-              ? mergeUniqueProducts(nextLocal, this.latestExternalForActiveKey)
-              : nextLocal;
-          this.applyProductsList(merged);
+          return this.productService.getProducts(ctx.term, ctx.excludeRestricted).pipe(
+            map((items) => ({ kind: 'full' as const, items })),
+            catchError((err: unknown) => {
+              this.handleLocalLoadError(err);
+              return of<null>(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => {
+        if (result !== null) {
+          if (result.kind === 'paged') {
+            this.applyPagedLocalResult(result.paged);
+          } else {
+            this.localProducts.set(result.items);
+            const merged = mergeUniqueProducts(result.items, this.latestExternalForActiveKey);
+            this.allMergedProducts.set(merged);
+            this.syncSelectionInCurrentList();
+          }
         }
         this.isLocalLoading.set(false);
       });
@@ -207,7 +333,8 @@ export class ProductsCatalog {
         if (result && result.key === this.activeExternalKey && !this.localOnly()) {
           this.latestExternalForActiveKey = result.items;
           const merged = mergeUniqueProducts(this.localProducts(), result.items);
-          this.applyProductsList(merged);
+          this.allMergedProducts.set(merged);
+          this.syncSelectionInCurrentList();
         }
         this.isExternalLoading.set(false);
       });
@@ -245,31 +372,90 @@ export class ProductsCatalog {
 
         this.notificationService.showSuccess('Продукт додано до каталогу');
         this.errorMessage.set(null);
+        this.currentPage.set(1);
 
-        this.localProducts.update((items) => [created, ...items.filter((p) => p.id !== created.id)]);
-        this.products.update((items) => [created, ...items.filter((p) => p.id !== created.id)]);
+        this.localProducts.update((items) =>
+          [created, ...items.filter((p) => p.id !== created.id)].slice(0, this.pageSize()),
+        );
+        this.serverTotalCount.update((count) => count + 1);
+        this.serverTotalPages.set(Math.ceil(this.serverTotalCount() / this.pageSize()));
+        this.allMergedProducts.update((items) => [
+          created,
+          ...items.filter((p) => p.id !== created.id),
+        ]);
         this.selectedProductKey.set(this.getProductKey(created));
       });
   }
 
+  protected openAddToDiaryModal(product: Product): void {
+    this.dialog.open<DiaryEntryModal, DiaryEntryModalData, FoodDiaryEntryResponseDto | undefined>(
+      DiaryEntryModal,
+      {
+        width: '560px',
+        maxWidth: '95vw',
+        autoFocus: 'first-eligible',
+        data: {
+          mode: 'create',
+          date: getLocalTodayIso(),
+          mealType: getDefaultMealTypeForNow(),
+          preselectedProduct: product,
+        },
+      },
+    );
+  }
+
   protected toggleLocalOnly(): void {
     this.localOnly.update((current) => !current);
+    this.currentPage.set(1);
     const ctx = this.currentContext();
+
     if (this.localOnly()) {
       this.latestExternalForActiveKey = [];
       this.externalErrorMessage.set(null);
       this.isExternalLoading.set(false);
-      this.applyProductsList(this.localProducts());
+      this.localFetchTrigger$.next(ctx);
       return;
     }
+
+    this.localFetchTrigger$.next(ctx);
     this.externalFetchTrigger$.next(ctx);
   }
 
   protected toggleExcludeRestricted(): void {
     this.excludeRestricted.update((current) => !current);
+    this.currentPage.set(1);
     const ctx = this.currentContext();
     this.localFetchTrigger$.next(ctx);
     this.externalFetchTrigger$.next(ctx);
+  }
+
+  protected goToPage(page: number): void {
+    const total = this.totalPages();
+    if (page < 1 || page > total || page === this.currentPage()) {
+      return;
+    }
+
+    this.currentPage.set(page);
+    this.selectedProductKey.set(null);
+
+    if (!this.isDualSourceMode()) {
+      this.localFetchTrigger$.next(this.currentContext());
+    }
+  }
+
+  protected onPageSizeChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const nextSize = Number(select.value);
+    if (!Number.isFinite(nextSize) || nextSize < 1 || nextSize === this.pageSize()) {
+      return;
+    }
+
+    this.pageSize.set(nextSize);
+    this.currentPage.set(1);
+
+    if (!this.isDualSourceMode()) {
+      this.localFetchTrigger$.next(this.currentContext());
+    }
   }
 
   protected onSelectProduct(product: Product): void {
@@ -325,17 +511,21 @@ export class ProductsCatalog {
             matchedRestrictions: imported.matchedRestrictions ?? product.matchedRestrictions,
           };
 
-          this.products.update((items) =>
+          this.allMergedProducts.update((items) =>
             items.map((item) =>
               this.getProductKey(item) === originalKey ? mergedProduct : item,
             ),
           );
 
           if (mergedProduct.id && mergedProduct.id !== EMPTY_PRODUCT_ID) {
-            this.localProducts.update((items) => [
-              mergedProduct,
-              ...items.filter((item) => item.id !== mergedProduct.id),
-            ]);
+            this.localProducts.update((items) => {
+              const replaced = items.map((item) =>
+                this.getProductKey(item) === originalKey ? mergedProduct : item,
+              );
+              return replaced.some((item) => item.id === mergedProduct.id)
+                ? replaced
+                : [mergedProduct, ...replaced];
+            });
           }
 
           if (this.selectedProductKey() === originalKey) {
@@ -369,10 +559,32 @@ export class ProductsCatalog {
     }
   }
 
-  private applyProductsList(nextItems: Product[]): void {
-    this.products.set(nextItems);
+  private applyPagedLocalResult(paged: PagedResult<Product>): void {
+    this.localProducts.set(paged.items);
+    this.allMergedProducts.set(paged.items);
+    this.serverTotalCount.set(paged.totalCount);
+    this.serverTotalPages.set(paged.totalPages);
+    this.currentPage.set(paged.page);
+    this.syncSelectionInCurrentList();
+  }
+
+  private handleLocalLoadError(err: unknown): void {
+    const apiError = extractApiError(err);
+    this.errorMessage.set(
+      apiError.code === 'NetworkError'
+        ? apiError.message
+        : apiError.message ||
+            'Не вдалося завантажити каталог продуктів. Перевірте, чи запущений бекенд API.',
+    );
+  }
+
+  private syncSelectionInCurrentList(): void {
     const currentSelected = this.selectedProductKey();
-    if (currentSelected && !nextItems.some((p) => this.getProductKey(p) === currentSelected)) {
+    if (
+      currentSelected &&
+      !this.products().some((p) => this.getProductKey(p) === currentSelected) &&
+      !this.allMergedProducts().some((p) => this.getProductKey(p) === currentSelected)
+    ) {
       this.selectedProductKey.set(null);
     }
   }
@@ -382,6 +594,8 @@ export class ProductsCatalog {
       term: this.searchControl.value.trim(),
       localOnly: this.localOnly(),
       excludeRestricted: this.excludeRestricted(),
+      page: this.currentPage(),
+      pageSize: this.pageSize(),
     };
   }
 

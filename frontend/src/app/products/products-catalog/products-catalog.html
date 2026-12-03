@@ -17,7 +17,7 @@
         @if (isLocalLoading()) {
           Завантаження...
         } @else {
-          Продуктів у списку: {{ products().length }}
+          Усього продуктів: {{ totalCount() }}
         }
       </div>
 
@@ -168,38 +168,56 @@
   @if (selectedProduct(); as selected) {
     <section
       aria-label="Деталі обраного продукту"
-      class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4"
+      class="flex flex-col gap-3 p-3.5 sm:p-4 rounded-[10px] border border-emerald-200 bg-emerald-50/45"
     >
-      <div class="macro-summary-card">
-        <span class="macro-summary-card__label">Калорії (100 г)</span>
-        <span class="macro-summary-card__value">
-          {{ selected.calories | number: '1.0-1' }}
-          <span class="macro-summary-card__unit">ккал</span>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[13px] font-bold text-[var(--nf-text)]">
+          Обрано: {{ selected.name }}
         </span>
+        <button
+          type="button"
+          class="action-btn !min-h-[36px] !px-3.5 !text-[13px] gap-1.5"
+          (click)="openAddToDiaryModal(selected)"
+        >
+          <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+            add_circle
+          </mat-icon>
+          <span>Додати в щоденник</span>
+        </button>
       </div>
 
-      <div class="macro-summary-card">
-        <span class="macro-summary-card__label">Білки</span>
-        <span class="macro-summary-card__value">
-          {{ selected.proteinGrams | number: '1.0-1' }}
-          <span class="macro-summary-card__unit">г</span>
-        </span>
-      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
+        <div class="macro-summary-card">
+          <span class="macro-summary-card__label">Калорії (100 г)</span>
+          <span class="macro-summary-card__value">
+            {{ selected.calories | number: '1.0-1' }}
+            <span class="macro-summary-card__unit">ккал</span>
+          </span>
+        </div>
 
-      <div class="macro-summary-card">
-        <span class="macro-summary-card__label">Жири</span>
-        <span class="macro-summary-card__value">
-          {{ selected.fatGrams | number: '1.0-1' }}
-          <span class="macro-summary-card__unit">г</span>
-        </span>
-      </div>
+        <div class="macro-summary-card">
+          <span class="macro-summary-card__label">Білки</span>
+          <span class="macro-summary-card__value">
+            {{ selected.proteinGrams | number: '1.0-1' }}
+            <span class="macro-summary-card__unit">г</span>
+          </span>
+        </div>
 
-      <div class="macro-summary-card">
-        <span class="macro-summary-card__label">Вуглеводи</span>
-        <span class="macro-summary-card__value">
-          {{ selected.carbsGrams | number: '1.0-1' }}
-          <span class="macro-summary-card__unit">г</span>
-        </span>
+        <div class="macro-summary-card">
+          <span class="macro-summary-card__label">Жири</span>
+          <span class="macro-summary-card__value">
+            {{ selected.fatGrams | number: '1.0-1' }}
+            <span class="macro-summary-card__unit">г</span>
+          </span>
+        </div>
+
+        <div class="macro-summary-card">
+          <span class="macro-summary-card__label">Вуглеводи</span>
+          <span class="macro-summary-card__value">
+            {{ selected.carbsGrams | number: '1.0-1' }}
+            <span class="macro-summary-card__unit">г</span>
+          </span>
+        </div>
       </div>
     </section>
   }
@@ -276,8 +294,87 @@
           [importing]="isImporting(product)"
           (selectProduct)="onSelectProduct($event)"
           (importProduct)="onImportProduct($event)"
+          (addToDiary)="openAddToDiaryModal($event)"
         />
       }
     </div>
+
+    @if (totalCount() > 0) {
+      <nav
+        aria-label="Навігація по сторінках каталогу"
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-[10px] border border-[var(--nf-border)] bg-[var(--nf-surface)]"
+      >
+        <div class="flex flex-wrap items-center gap-3 text-[13px] text-[var(--nf-text-secondary)]">
+          <span>
+            Показано <strong>{{ displayRange().start }}–{{ displayRange().end }}</strong> із
+            <strong>{{ totalCount() }}</strong>
+          </span>
+
+          <label class="inline-flex items-center gap-1.5 text-[12px] text-[var(--nf-muted)]">
+            <span>На сторінці:</span>
+            <select
+              class="h-8 px-2 rounded-[6px] border border-[var(--nf-border)] bg-white text-[var(--nf-text)] text-[12px] font-semibold cursor-pointer"
+              [value]="pageSize()"
+              (change)="onPageSizeChange($event)"
+              aria-label="Кількість продуктів на сторінці"
+            >
+              @for (sizeOption of pageSizeOptions; track sizeOption) {
+                <option [value]="sizeOption">{{ sizeOption }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        @if (totalPages() > 1) {
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              class="inline-flex items-center justify-center w-9 h-9 rounded-[8px] border border-[var(--nf-border)] bg-white hover:bg-gray-50 text-[var(--nf-text-secondary)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              [disabled]="!hasPreviousPage() || isLocalLoading()"
+              (click)="goToPage(currentPage() - 1)"
+              aria-label="Попередня сторінка"
+            >
+              <mat-icon fontSet="material-symbols-outlined" class="!w-5 !h-5 !text-[20px]" aria-hidden="true">
+                chevron_left
+              </mat-icon>
+            </button>
+
+            @for (token of pageTokens(); track $index) {
+              @if (token === 'ellipsis') {
+                <span class="px-1.5 text-[13px] text-[var(--nf-muted)] select-none">…</span>
+              } @else {
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center min-w-9 h-9 px-2.5 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-colors"
+                  [class.border-[var(--nf-primary)]]="token === currentPage()"
+                  [class.bg-[var(--nf-primary)]]="token === currentPage()"
+                  [class.text-white]="token === currentPage()"
+                  [class.border-[var(--nf-border)]]="token !== currentPage()"
+                  [class.bg-white]="token !== currentPage()"
+                  [class.text-[var(--nf-text-secondary)]]="token !== currentPage()"
+                  [attr.aria-current]="token === currentPage() ? 'page' : null"
+                  [disabled]="isLocalLoading()"
+                  (click)="goToPage(token)"
+                >
+                  {{ token }}
+                </button>
+              }
+            }
+
+            <button
+              type="button"
+              class="inline-flex items-center justify-center w-9 h-9 rounded-[8px] border border-[var(--nf-border)] bg-white hover:bg-gray-50 text-[var(--nf-text-secondary)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              [disabled]="!hasNextPage() || isLocalLoading()"
+              (click)="goToPage(currentPage() + 1)"
+              aria-label="Наступна сторінка"
+            >
+              <mat-icon fontSet="material-symbols-outlined" class="!w-5 !h-5 !text-[20px]" aria-hidden="true">
+                chevron_right
+              </mat-icon>
+            </button>
+          </div>
+        }
+      </nav>
+    }
   }
 </section>
