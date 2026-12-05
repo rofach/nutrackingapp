@@ -66,6 +66,8 @@ public record ImportExternalProductDto(
     IReadOnlyList<DietaryRestriction>? RestrictedFor = null
 );
 
+public record ImportProductResult(ProductDto Product, bool Created);
+
 public record SearchProductsQueryDto(string Query, bool ExcludeRestricted = false);
 
 public record GetPagedProductsQueryDto(
