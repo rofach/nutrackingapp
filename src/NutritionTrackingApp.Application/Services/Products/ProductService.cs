@@ -300,7 +300,9 @@ public class ProductService : IProductService
                 if (existing is not null)
                 {
                     dtoToAdd = MapToDto(existing);
-                    explicitRestrictions = existing.RestrictedFor;
+                    explicitRestrictions = existing.RestrictedFor.Count > 0
+                        ? existing.RestrictedFor
+                        : external.RestrictedFor;
                 }
                 else
                 {
@@ -314,6 +316,7 @@ public class ProductService : IProductService
                         CarbsGrams = external.CarbsGrams,
                         ExternalId = external.ExternalId.Trim(),
                         Source = external.Source,
+                        RestrictedFor = external.RestrictedFor?.Distinct().ToList() ?? new List<DietaryRestriction>(),
                         Micronutrients = MapToEntity(external.Micronutrients)
                     };
 
@@ -335,6 +338,7 @@ public class ProductService : IProductService
                     external.ExternalId,
                     external.Source,
                     external.Micronutrients);
+                explicitRestrictions = external.RestrictedFor;
             }
 
             merged.Add(ApplyRestrictions(dtoToAdd, explicitRestrictions, restrictions));
@@ -362,13 +366,14 @@ public class ProductService : IProductService
         }
 
         var trimmedExternalId = dto.ExternalId.Trim();
+        var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
         var existing = await _productRepository.GetByExternalIdAsync(trimmedExternalId, cancellationToken);
         if (existing is not null)
-            return Result.Success(MapToDto(existing));
+            return Result.Success(ApplyRestrictions(MapToDto(existing), existing.RestrictedFor, restrictions));
 
         if (!_options.EnableLocalCaching)
         {
-            return Result.Success(new ProductDto(
+            var uncachedDto = new ProductDto(
                 Guid.Empty,
                 dto.Name.Trim(),
                 dto.Category,
@@ -378,7 +383,9 @@ public class ProductService : IProductService
                 dto.CarbsGrams,
                 trimmedExternalId,
                 dto.Source,
-                dto.Micronutrients));
+                dto.Micronutrients);
+
+            return Result.Success(ApplyRestrictions(uncachedDto, dto.RestrictedFor, restrictions));
         }
 
         var product = new Product
@@ -391,11 +398,12 @@ public class ProductService : IProductService
             CarbsGrams = dto.CarbsGrams,
             ExternalId = trimmedExternalId,
             Source = dto.Source,
+            RestrictedFor = dto.RestrictedFor?.Distinct().ToList() ?? new List<DietaryRestriction>(),
             Micronutrients = MapToEntity(dto.Micronutrients)
         };
 
         var created = await _productRepository.AddAsync(product, cancellationToken);
-        return Result.Success(MapToDto(created));
+        return Result.Success(ApplyRestrictions(MapToDto(created), created.RestrictedFor, restrictions));
     }
 
     private bool IsVisibleToCurrentUser(Product product)

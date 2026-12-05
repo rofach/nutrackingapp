@@ -49,7 +49,8 @@ public record ExternalProductDto(
     double ProteinGrams,
     double FatGrams,
     double CarbsGrams,
-    ProductMicronutrientsDto? Micronutrients = null
+    ProductMicronutrientsDto? Micronutrients = null,
+    IReadOnlyList<DietaryRestriction>? RestrictedFor = null
 );
 
 public record ImportExternalProductDto(
@@ -61,7 +62,8 @@ public record ImportExternalProductDto(
     double ProteinGrams,
     double FatGrams,
     double CarbsGrams,
-    ProductMicronutrientsDto? Micronutrients = null
+    ProductMicronutrientsDto? Micronutrients = null,
+    IReadOnlyList<DietaryRestriction>? RestrictedFor = null
 );
 
 public record SearchProductsQueryDto(string Query, bool ExcludeRestricted = false);

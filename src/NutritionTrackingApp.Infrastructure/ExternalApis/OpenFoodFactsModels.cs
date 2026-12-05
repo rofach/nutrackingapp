@@ -55,8 +55,87 @@ internal sealed class OpenFoodFactsProductItem
     [JsonPropertyName("categories_tags")]
     public List<string>? CategoriesTags { get; set; }
 
+    [JsonPropertyName("allergens")]
+    public JsonElement? Allergens { get; set; }
+
+    [JsonPropertyName("allergens_tags")]
+    public List<string>? AllergensTags { get; set; }
+
+    [JsonPropertyName("traces")]
+    public JsonElement? Traces { get; set; }
+
+    [JsonPropertyName("traces_tags")]
+    public List<string>? TracesTags { get; set; }
+
+    [JsonPropertyName("labels")]
+    public JsonElement? Labels { get; set; }
+
+    [JsonPropertyName("labels_tags")]
+    public List<string>? LabelsTags { get; set; }
+
+    [JsonPropertyName("ingredients_analysis")]
+    public JsonElement? IngredientsAnalysis { get; set; }
+
+    [JsonPropertyName("ingredients_analysis_tags")]
+    public List<string>? IngredientsAnalysisTags { get; set; }
+
     [JsonPropertyName("nutriments")]
     public OpenFoodFactsNutriments? Nutriments { get; set; }
+
+    public IReadOnlyList<string> GetAllergenTags() => ExtractTags(Allergens, AllergensTags);
+
+    public IReadOnlyList<string> GetTraceTags() => ExtractTags(Traces, TracesTags);
+
+    public IReadOnlyList<string> GetLabelTags() => ExtractTags(Labels, LabelsTags);
+
+    public IReadOnlyList<string> GetIngredientsAnalysisTags() =>
+        ExtractTags(IngredientsAnalysis, IngredientsAnalysisTags);
+
+    private static IReadOnlyList<string> ExtractTags(JsonElement? element, List<string>? fallbackTags)
+    {
+        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (element.HasValue)
+        {
+            var value = element.Value;
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in value.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        AddSplitTokens(item.GetString(), tags);
+                    }
+                }
+            }
+            else if (value.ValueKind == JsonValueKind.String)
+            {
+                AddSplitTokens(value.GetString(), tags);
+            }
+        }
+
+        if (fallbackTags is not null)
+        {
+            foreach (var tag in fallbackTags)
+            {
+                AddSplitTokens(tag, tags);
+            }
+        }
+
+        return tags.ToList();
+    }
+
+    private static void AddSplitTokens(string? raw, HashSet<string> target)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return;
+
+        foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!string.IsNullOrWhiteSpace(part))
+                target.Add(part.ToLowerInvariant());
+        }
+    }
 
     public IReadOnlyList<string> GetBrandValues()
     {
