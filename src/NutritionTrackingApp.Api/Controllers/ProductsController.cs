@@ -31,6 +31,22 @@ public class ProductsController : ControllerBase
         return result.ToActionResult();
     }
 
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResultDto<ProductDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResultDto<ProductDto>>> GetProductsPaged(
+        [FromQuery] string? searchTerm = null,
+        [FromQuery] bool excludeRestricted = false,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _productService.GetProductsPagedAsync(
+            new GetPagedProductsQueryDto(searchTerm, excludeRestricted, page, pageSize),
+            cancellationToken);
+        return result.ToActionResult();
+    }
+
     [HttpGet("search")]
     [ProducesResponseType(typeof(IReadOnlyList<ProductDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

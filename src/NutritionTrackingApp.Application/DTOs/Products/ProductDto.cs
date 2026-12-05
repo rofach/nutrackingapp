@@ -65,3 +65,20 @@ public record ImportExternalProductDto(
 );
 
 public record SearchProductsQueryDto(string Query, bool ExcludeRestricted = false);
+
+public record GetPagedProductsQueryDto(
+    string? SearchTerm = null,
+    bool ExcludeRestricted = false,
+    int Page = 1,
+    int PageSize = 12
+);
+
+public record PagedResultDto<T>(
+    IReadOnlyList<T> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages,
+    bool HasNextPage,
+    bool HasPreviousPage
+);

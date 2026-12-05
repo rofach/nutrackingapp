@@ -77,6 +77,19 @@
     </div>
 
     <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2 shrink-0">
+      <button
+        type="button"
+        class="import-btn"
+        [class.import-btn--selected]="selected()"
+        (click)="onAddToDiary($event)"
+        aria-label="Додати в щоденник"
+      >
+        <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+          add_circle
+        </mat-icon>
+        <span>В щоденник</span>
+      </button>
+
       @if (canImport()) {
         <button
           type="button"

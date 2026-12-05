@@ -219,6 +219,25 @@
               </span>
             </button>
           }
+
+          @if (hasMoreProducts()) {
+            <button
+              type="button"
+              (click)="loadMore()"
+              [disabled]="isLoadingMore()"
+              class="w-full min-h-[36px] mt-1 rounded-[8px] border border-[var(--nf-border)] bg-gray-50 hover:bg-gray-100 text-[var(--nf-text-secondary)] text-[12px] font-semibold cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+            >
+              @if (isLoadingMore()) {
+                <mat-spinner diameter="14" />
+                <span>Завантаження...</span>
+              } @else {
+                <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+                  expand_more
+                </mat-icon>
+                <span>Показати ще</span>
+              }
+            </button>
+          }
         </div>
       }
 

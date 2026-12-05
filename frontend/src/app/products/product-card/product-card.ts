@@ -18,6 +18,7 @@ export class ProductCard {
 
   readonly selectProduct = output<Product>();
   readonly importProduct = output<Product>();
+  readonly addToDiary = output<Product>();
 
   protected readonly categoryIcon = computed(() => {
     const category = (this.product().category ?? '').toLowerCase();
@@ -87,5 +88,10 @@ export class ProductCard {
       return;
     }
     this.importProduct.emit(this.product());
+  }
+
+  protected onAddToDiary(event: Event): void {
+    event.stopPropagation();
+    this.addToDiary.emit(this.product());
   }
 }

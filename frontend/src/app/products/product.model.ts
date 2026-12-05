@@ -52,3 +52,13 @@ export interface ImportExternalProductRequest {
   carbsGrams: number;
   micronutrients?: ProductMicronutrients | null;
 }
+
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}

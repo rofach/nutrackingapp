@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Options;
@@ -15,6 +16,7 @@ public interface IProductService
 {
     Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(string? searchTerm = null, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<ProductDto>>> GetProductsAsync(string? searchTerm, bool excludeRestricted, CancellationToken cancellationToken = default);
+    Task<Result<PagedResultDto<ProductDto>>> GetProductsPagedAsync(GetPagedProductsQueryDto queryDto, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> GetProductByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> CreateProductAsync(CreateProductDto dto, CancellationToken cancellationToken = default);
@@ -28,6 +30,7 @@ public class ProductService : IProductService
     private readonly IValidator<CreateProductDto> _validator;
     private readonly IValidator<SearchProductsQueryDto> _searchValidator;
     private readonly IValidator<ImportExternalProductDto> _importValidator;
+    private readonly IValidator<GetPagedProductsQueryDto> _pagedQueryValidator;
     private readonly IFoodExternalAdapter? _externalAdapter;
     private readonly ExternalFoodApiOptions _options;
     private readonly ICurrentUserService? _currentUserService;
@@ -41,6 +44,7 @@ public class ProductService : IProductService
             validator,
             new SearchProductsQueryDtoValidator(),
             new ImportExternalProductDtoValidator(),
+            new GetPagedProductsQueryDtoValidator(),
             null,
             new ExternalFoodApiOptions(),
             null,
@@ -60,6 +64,7 @@ public class ProductService : IProductService
             validator,
             searchValidator,
             importValidator,
+            new GetPagedProductsQueryDtoValidator(),
             externalAdapter,
             options,
             null,
@@ -76,11 +81,36 @@ public class ProductService : IProductService
         ExternalFoodApiOptions options,
         ICurrentUserService? currentUserService,
         IUserProfileService? userProfileService)
+        : this(
+            productRepository,
+            validator,
+            searchValidator,
+            importValidator,
+            new GetPagedProductsQueryDtoValidator(),
+            externalAdapter,
+            options,
+            currentUserService,
+            userProfileService)
+    {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public ProductService(
+        IProductRepository productRepository,
+        IValidator<CreateProductDto> validator,
+        IValidator<SearchProductsQueryDto> searchValidator,
+        IValidator<ImportExternalProductDto> importValidator,
+        IValidator<GetPagedProductsQueryDto> pagedQueryValidator,
+        IFoodExternalAdapter? externalAdapter,
+        ExternalFoodApiOptions options,
+        ICurrentUserService? currentUserService,
+        IUserProfileService? userProfileService)
     {
         _productRepository = productRepository;
         _validator = validator;
         _searchValidator = searchValidator;
         _importValidator = importValidator;
+        _pagedQueryValidator = pagedQueryValidator ?? throw new ArgumentNullException(nameof(pagedQueryValidator));
         _externalAdapter = externalAdapter;
         _options = options;
         _currentUserService = currentUserService;
@@ -107,6 +137,53 @@ public class ProductService : IProductService
             .ToList();
 
         return Result.Success<IReadOnlyList<ProductDto>>(dtos);
+    }
+
+    public async Task<Result<PagedResultDto<ProductDto>>> GetProductsPagedAsync(
+        GetPagedProductsQueryDto queryDto,
+        CancellationToken cancellationToken = default)
+    {
+        if (queryDto is null)
+            return Result.Failure<PagedResultDto<ProductDto>>(Error.Validation("Query", "Query parameters cannot be null."));
+
+        var validationResult = await _pagedQueryValidator.ValidateAsync(queryDto, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            var firstError = validationResult.Errors[0];
+            return Result.Failure<PagedResultDto<ProductDto>>(
+                Error.Validation(firstError.PropertyName, firstError.ErrorMessage));
+        }
+
+        var products = await _productRepository.GetAllAsync(queryDto.SearchTerm, cancellationToken);
+        var visible = products.Where(IsVisibleToCurrentUser);
+        var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
+
+        var filtered = visible
+            .Select(p => ApplyRestrictions(MapToDto(p), p.RestrictedFor, restrictions))
+            .Where(dto => !queryDto.ExcludeRestricted || !dto.IsRestricted)
+            .ToList();
+
+        var totalCount = filtered.Count;
+        var totalPages = totalCount == 0
+            ? 0
+            : (int)Math.Ceiling(totalCount / (double)queryDto.PageSize);
+
+        var items = filtered
+            .Skip((queryDto.Page - 1) * queryDto.PageSize)
+            .Take(queryDto.PageSize)
+            .ToList();
+
+        var hasPreviousPage = queryDto.Page > 1 && totalCount > 0;
+        var hasNextPage = queryDto.Page < totalPages;
+
+        return Result.Success(new PagedResultDto<ProductDto>(
+            items,
+            queryDto.Page,
+            queryDto.PageSize,
+            totalCount,
+            totalPages,
+            hasNextPage,
+            hasPreviousPage));
     }
 
     public async Task<Result<ProductDto>> GetProductByIdAsync(Guid id, CancellationToken cancellationToken = default)
