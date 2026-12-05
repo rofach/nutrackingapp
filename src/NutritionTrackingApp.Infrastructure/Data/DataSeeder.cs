@@ -8,6 +8,8 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(NutritionDbContext context)
     {
+        await PurgeExcludedOpenFoodFactsCacheAsync(context);
+
         if (await context.Products.AnyAsync())
             return;
 
@@ -46,6 +48,37 @@ public static class DataSeeder
         };
 
         await context.Products.AddRangeAsync(sampleProducts);
+        await context.SaveChangesAsync();
+    }
+
+    public static async Task PurgeExcludedOpenFoodFactsCacheAsync(NutritionDbContext context)
+    {
+        var excludedCandidates = await context.Products
+            .Where(p =>
+                p.Source == ProductSource.OpenFoodFacts &&
+                p.CreatedByUserId == null &&
+                p.ExternalId != null &&
+                (p.ExternalId.StartsWith("openfoodfacts:46") ||
+                 p.ExternalId.StartsWith("openfoodfacts:481")))
+            .ToListAsync();
+
+        if (excludedCandidates.Count == 0)
+            return;
+
+        var candidateIds = excludedCandidates.Select(p => p.Id).ToList();
+        var referencedIds = await context.FoodDiaryEntries
+            .Where(e => candidateIds.Contains(e.ProductId))
+            .Select(e => e.ProductId)
+            .Distinct()
+            .ToListAsync();
+
+        var referencedSet = referencedIds.ToHashSet();
+        var toDelete = excludedCandidates.Where(p => !referencedSet.Contains(p.Id)).ToList();
+
+        if (toDelete.Count == 0)
+            return;
+
+        context.Products.RemoveRange(toDelete);
         await context.SaveChangesAsync();
     }
 }

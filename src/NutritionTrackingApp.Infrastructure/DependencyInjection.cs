@@ -63,9 +63,13 @@ public static class DependencyInjection
             client.Timeout = timeout;
         });
 
+        var openFoodFactsSearchUrl = string.IsNullOrWhiteSpace(externalOptions.OpenFoodFacts.SearchBaseUrl)
+            ? externalOptions.OpenFoodFacts.BaseUrl
+            : externalOptions.OpenFoodFacts.SearchBaseUrl;
+
         services.AddHttpClient<OpenFoodFactsAdapter>(client =>
         {
-            client.BaseAddress = new Uri(EnsureTrailingSlash(externalOptions.OpenFoodFacts.BaseUrl));
+            client.BaseAddress = new Uri(EnsureTrailingSlash(openFoodFactsSearchUrl));
             client.Timeout = timeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(externalOptions.OpenFoodFacts.UserAgent);
         });
