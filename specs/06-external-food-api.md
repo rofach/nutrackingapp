@@ -1,7 +1,7 @@
 # Feature: External Food API & Recipe Search by Ingredients (Spoonacular / OpenFoodFacts)
 
 ## 1. Overview & User Story
-- **Feature ID**: `NTA-67`, `NTA-91`, `NTA-98`, `NTA-100`
+- **Feature ID**: `NTA-67`, `NTA-91`, `NTA-98`, `NTA-100`, `NTA-101`
 - **Module**: Products & Recipes (External Integrations)
 - **Target Audience**: All authenticated users searching food items and recipes by available ingredients.
 - **User Story**:

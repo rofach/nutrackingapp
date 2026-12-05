@@ -119,6 +119,91 @@ public class OpenFoodFactsDietaryMappingTests
         Assert.Contains(DietaryRestriction.Vegetarian, product.RestrictedFor);
     }
 
+    [Fact]
+    public void QueryBuilder_IncludesMetadataFieldsForDetailsView()
+    {
+        var url = OpenFoodFactsQueryBuilder.BuildSearchUrl("шоколад", new());
+
+        Assert.Contains("ingredients_text", url);
+        Assert.Contains("ingredients_text_uk", url);
+        Assert.Contains("ingredients_text_en", url);
+        Assert.Contains("image_front_url", url);
+        Assert.Contains("image_front_small_url", url);
+        Assert.Contains("image_url", url);
+    }
+
+    [Fact]
+    public async Task OpenFoodFactsAdapter_MapsBrandIngredientsAllergensTracesAndImageUrl()
+    {
+        const string json = """
+        {
+          "hits": [
+            {
+              "code": "4820009998881",
+              "product_name_uk": "Шоколад молочний",
+              "lang": "uk",
+              "countries": ["en:ukraine"],
+              "brands": ["Світоч", "Nestle", "світоч"],
+              "ingredients_text": "Default ingredients",
+              "ingredients_text_en": "Sugar, cocoa butter, milk powder",
+              "ingredients_text_uk": "Цукор, какао-масло, молоко сухе незбиране.",
+              "allergens": ["en:milk", "en:soybeans"],
+              "traces": ["en:nuts", "en:gluten"],
+              "image_front_url": "https://images.openfoodfacts.org/images/products/482/000/999/8881/front_uk.jpg",
+              "image_front_small_url": "https://images.openfoodfacts.org/images/products/482/000/999/8881/front_uk.200.jpg",
+              "nutriments": { "energy-kcal_100g": 540, "proteins_100g": 7.0, "fat_100g": 31.0, "carbohydrates_100g": 57.0 }
+            }
+          ]
+        }
+        """;
+
+        var sut = new OpenFoodFactsAdapter(CreateClient(json));
+        var result = await sut.SearchProductsAsync("шоколад");
+
+        Assert.True(result.IsSuccess);
+        var product = Assert.Single(result.Value);
+        Assert.Equal("Світоч, Nestle", product.Brand);
+        Assert.Equal("Цукор, какао-масло, молоко сухе незбиране.", product.IngredientsText);
+        Assert.Equal("https://images.openfoodfacts.org/images/products/482/000/999/8881/front_uk.jpg", product.ImageUrl);
+        Assert.NotNull(product.Allergens);
+        Assert.Contains("en:milk", product.Allergens);
+        Assert.Contains("en:soybeans", product.Allergens);
+        Assert.NotNull(product.Traces);
+        Assert.Contains("en:nuts", product.Traces);
+        Assert.Contains("en:gluten", product.Traces);
+    }
+
+    [Fact]
+    public async Task OpenFoodFactsAdapter_FallsBackForIngredientsAndImageUrl_AndIgnoresInvalidImageScheme()
+    {
+        const string json = """
+        {
+          "hits": [
+            {
+              "code": "4820007776665",
+              "product_name_uk": "Вівсяні пластівці",
+              "lang": "uk",
+              "countries": ["en:ukraine"],
+              "brands": "Геркулес",
+              "ingredients_text_en": "Whole grain oat flakes",
+              "image_front_url": "javascript:alert(1)",
+              "image_front_small_url": "https://images.openfoodfacts.org/oats.200.jpg",
+              "nutriments": { "energy-kcal_100g": 360 }
+            }
+          ]
+        }
+        """;
+
+        var sut = new OpenFoodFactsAdapter(CreateClient(json));
+        var result = await sut.SearchProductsAsync("вівсянка");
+
+        Assert.True(result.IsSuccess);
+        var product = Assert.Single(result.Value);
+        Assert.Equal("Геркулес", product.Brand);
+        Assert.Equal("Whole grain oat flakes", product.IngredientsText);
+        Assert.Equal("https://images.openfoodfacts.org/oats.200.jpg", product.ImageUrl);
+    }
+
     private static HttpClient CreateClient(string json)
     {
         return new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)

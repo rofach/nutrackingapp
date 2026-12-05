@@ -29,6 +29,12 @@ export interface Product {
   createdByUserId?: string | null;
   isRestricted?: boolean;
   matchedRestrictions?: DietaryRestriction[] | null;
+  restrictedFor?: DietaryRestriction[] | null;
+  brand?: string | null;
+  ingredientsText?: string | null;
+  allergens?: string[] | null;
+  traces?: string[] | null;
+  imageUrl?: string | null;
 }
 
 export interface CreateProductRequest {
@@ -51,6 +57,12 @@ export interface ImportExternalProductRequest {
   fatGrams: number;
   carbsGrams: number;
   micronutrients?: ProductMicronutrients | null;
+  restrictedFor?: DietaryRestriction[] | null;
+  brand?: string | null;
+  ingredientsText?: string | null;
+  allergens?: string[] | null;
+  traces?: string[] | null;
+  imageUrl?: string | null;
 }
 
 export interface PagedResult<T> {

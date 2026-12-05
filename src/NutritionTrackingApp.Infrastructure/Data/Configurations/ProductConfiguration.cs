@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using NutritionTrackingApp.Domain.Entities;
 
 namespace NutritionTrackingApp.Infrastructure.Data.Configurations;
@@ -35,6 +37,25 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasMaxLength(500)
             .Metadata.SetValueComparer(UserProfileConfiguration.CreateRestrictionsComparer());
 
+        builder.Property(p => p.Brand)
+            .HasMaxLength(200);
+
+        builder.Property(p => p.IngredientsText)
+            .HasMaxLength(4000);
+
+        builder.Property(p => p.Allergens)
+            .HasConversion(CreateStringListConverter())
+            .HasMaxLength(1000)
+            .Metadata.SetValueComparer(CreateStringListComparer());
+
+        builder.Property(p => p.Traces)
+            .HasConversion(CreateStringListConverter())
+            .HasMaxLength(1000)
+            .Metadata.SetValueComparer(CreateStringListComparer());
+
+        builder.Property(p => p.ImageUrl)
+            .HasMaxLength(1000);
+
         builder.HasIndex(p => p.Name);
         builder.HasIndex(p => p.CreatedByUserId);
 
@@ -44,4 +65,18 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.OwnsOne(p => p.Micronutrients);
     }
+
+    private static ValueConverter<List<string>, string> CreateStringListConverter() =>
+        new(
+            v => string.Join(',', v.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())),
+            v => string.IsNullOrWhiteSpace(v)
+                ? new List<string>()
+                : v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToList());
+
+    private static ValueComparer<List<string>> CreateStringListComparer() =>
+        new(
+            (c1, c2) => (c1 == null && c2 == null) || (c1 != null && c2 != null && c1.SequenceEqual(c2)),
+            c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode(StringComparison.OrdinalIgnoreCase))),
+            c => c.ToList());
 }

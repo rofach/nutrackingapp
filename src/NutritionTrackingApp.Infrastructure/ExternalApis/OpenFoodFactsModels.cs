@@ -79,6 +79,24 @@ internal sealed class OpenFoodFactsProductItem
     [JsonPropertyName("ingredients_analysis_tags")]
     public List<string>? IngredientsAnalysisTags { get; set; }
 
+    [JsonPropertyName("ingredients_text")]
+    public string? IngredientsText { get; set; }
+
+    [JsonPropertyName("ingredients_text_uk")]
+    public string? IngredientsTextUk { get; set; }
+
+    [JsonPropertyName("ingredients_text_en")]
+    public string? IngredientsTextEn { get; set; }
+
+    [JsonPropertyName("image_front_url")]
+    public string? ImageFrontUrl { get; set; }
+
+    [JsonPropertyName("image_front_small_url")]
+    public string? ImageFrontSmallUrl { get; set; }
+
+    [JsonPropertyName("image_url")]
+    public string? ImageUrl { get; set; }
+
     [JsonPropertyName("nutriments")]
     public OpenFoodFactsNutriments? Nutriments { get; set; }
 
@@ -90,6 +108,50 @@ internal sealed class OpenFoodFactsProductItem
 
     public IReadOnlyList<string> GetIngredientsAnalysisTags() =>
         ExtractTags(IngredientsAnalysis, IngredientsAnalysisTags);
+
+    public string? GetBrandText()
+    {
+        var brands = GetBrandValues()
+            .Select(b => b.Trim())
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return brands.Count > 0 ? string.Join(", ", brands) : null;
+    }
+
+    public string? GetIngredientsText()
+    {
+        if (!string.IsNullOrWhiteSpace(IngredientsTextUk))
+            return IngredientsTextUk.Trim();
+
+        if (!string.IsNullOrWhiteSpace(IngredientsTextEn))
+            return IngredientsTextEn.Trim();
+
+        if (!string.IsNullOrWhiteSpace(IngredientsText))
+            return IngredientsText.Trim();
+
+        return null;
+    }
+
+    public string? GetImageUrl()
+    {
+        string?[] candidates = [ImageFrontUrl, ImageUrl, ImageFrontSmallUrl];
+        foreach (var candidate in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(candidate))
+                continue;
+
+            var trimmed = candidate.Trim();
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            {
+                return trimmed;
+            }
+        }
+
+        return null;
+    }
 
     private static IReadOnlyList<string> ExtractTags(JsonElement? element, List<string>? fallbackTags)
     {

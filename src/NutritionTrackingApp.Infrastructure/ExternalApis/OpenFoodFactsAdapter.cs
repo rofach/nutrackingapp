@@ -113,6 +113,11 @@ public class OpenFoodFactsAdapter : IFoodExternalAdapter
 
         var name = OpenFoodFactsProductFilter.ResolveProductName(item, filterRussianLanguage)!;
         var restrictedFor = OpenFoodFactsDietaryMapper.MapRestrictions(item);
+        var brand = item.GetBrandText();
+        var ingredientsText = item.GetIngredientsText();
+        var allergens = item.GetAllergenTags();
+        var traces = item.GetTraceTags();
+        var imageUrl = item.GetImageUrl();
 
         return new ExternalProductDto(
             $"openfoodfacts:{item.Code!.Trim()}",
@@ -124,7 +129,12 @@ public class OpenFoodFactsAdapter : IFoodExternalAdapter
             fat,
             carbs,
             micronutrients,
-            restrictedFor);
+            restrictedFor,
+            brand,
+            ingredientsText,
+            allergens,
+            traces,
+            imageUrl);
     }
 
     private static double NonNegativeRounded(double? value, int decimals) =>

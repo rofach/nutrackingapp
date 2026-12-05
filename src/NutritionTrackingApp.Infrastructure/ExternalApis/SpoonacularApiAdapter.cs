@@ -180,7 +180,8 @@ public class SpoonacularApiAdapter : IFoodExternalAdapter
             protein,
             fat,
             carbs,
-            micronutrients);
+            micronutrients,
+            ImageUrl: string.IsNullOrWhiteSpace(item.Image) ? null : item.Image.Trim());
     }
 
     private static double ComputePer100gScale(SpoonacularServings? servings)
@@ -236,6 +237,9 @@ public class SpoonacularApiAdapter : IFoodExternalAdapter
 
         [JsonPropertyName("nutrition")]
         public SpoonacularNutrition? Nutrition { get; set; }
+
+        [JsonPropertyName("image")]
+        public string? Image { get; set; }
     }
 
     private sealed class SpoonacularServings

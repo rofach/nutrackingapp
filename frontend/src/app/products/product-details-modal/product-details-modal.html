@@ -1,0 +1,226 @@
+<div class="details-modal">
+  <div class="details-modal__header">
+    <div class="flex items-start gap-3.5 min-w-0 flex-1">
+      @if (hasImage()) {
+        <img
+          [src]="product().imageUrl!"
+          [alt]="product().name"
+          (error)="onImageError()"
+          class="details-modal__image"
+          loading="lazy"
+        />
+      }
+
+      <div class="min-w-0 flex-1">
+        <h2 id="product-details-title" class="details-modal__title">
+          {{ product().name }}
+        </h2>
+
+        <div class="flex flex-wrap items-center gap-1.5 mt-2">
+          @if (product().brand) {
+            <span class="meta-chip meta-chip--brand">
+              <mat-icon fontSet="material-symbols-outlined" class="!w-3.5 !h-3.5 !text-[14px]" aria-hidden="true">
+                storefront
+              </mat-icon>
+              <span>{{ product().brand }}</span>
+            </span>
+          }
+
+          @if (product().category) {
+            <span class="meta-chip">
+              <mat-icon fontSet="material-symbols-outlined" class="!w-3.5 !h-3.5 !text-[14px]" aria-hidden="true">
+                category
+              </mat-icon>
+              <span>{{ product().category }}</span>
+            </span>
+          }
+
+          <span class="meta-chip" [class.meta-chip--external]="isExternalSource()">
+            <mat-icon fontSet="material-symbols-outlined" class="!w-3.5 !h-3.5 !text-[14px]" aria-hidden="true">
+              {{ isExternalSource() ? 'public' : 'database' }}
+            </mat-icon>
+            <span>{{ sourceLabel() }}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="details-modal__close"
+      (click)="onClose()"
+      aria-label="Закрити вікно"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+
+  <mat-dialog-content class="details-modal__body">
+    <div class="flex flex-col gap-5">
+      <section aria-labelledby="details-macros-heading">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h3 id="details-macros-heading" class="section-title">Поживна цінність</h3>
+          <span class="text-[12px] font-medium text-[var(--nf-muted)]">на 100 г</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="macro-box macro-box--calories">
+            <span class="macro-box__label">Калорії</span>
+            <span class="macro-box__value">
+              {{ product().calories | number: '1.0-1' }}
+              <span class="macro-box__unit">ккал</span>
+            </span>
+          </div>
+
+          <div class="macro-box">
+            <span class="macro-box__label">Білки</span>
+            <span class="macro-box__value">
+              {{ product().proteinGrams | number: '1.0-1' }}
+              <span class="macro-box__unit">г</span>
+            </span>
+          </div>
+
+          <div class="macro-box">
+            <span class="macro-box__label">Жири</span>
+            <span class="macro-box__value">
+              {{ product().fatGrams | number: '1.0-1' }}
+              <span class="macro-box__unit">г</span>
+            </span>
+          </div>
+
+          <div class="macro-box">
+            <span class="macro-box__label">Вуглеводи</span>
+            <span class="macro-box__value">
+              {{ product().carbsGrams | number: '1.0-1' }}
+              <span class="macro-box__unit">г</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="details-restrictions-heading">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h3 id="details-restrictions-heading" class="section-title">Дієтичні обмеження</h3>
+          @if (hasMatchedRestrictions()) {
+            <span class="conflict-legend">
+              <mat-icon fontSet="material-symbols-outlined" class="!w-3.5 !h-3.5 !text-[14px]" aria-hidden="true">
+                warning_amber
+              </mat-icon>
+              <span>Є конфлікт із вашим профілем</span>
+            </span>
+          }
+        </div>
+
+        @if (restrictionItems().length > 0) {
+          <div class="flex flex-wrap gap-2" role="list" aria-label="Список дієтичних обмежень продукту">
+            @for (restriction of restrictionItems(); track restriction.value) {
+              <span
+                role="listitem"
+                class="restriction-badge"
+                [class.restriction-badge--conflict]="restriction.isMatched"
+                [attr.title]="
+                  restriction.isMatched
+                    ? 'Конфліктує з вашим дієтичним обмеженням у профілі'
+                    : 'Обмеження продукту'
+                "
+              >
+                <mat-icon
+                  fontSet="material-symbols-outlined"
+                  class="!w-4 !h-4 !text-[16px] shrink-0"
+                  aria-hidden="true"
+                >
+                  {{ restriction.isMatched ? 'warning_amber' : 'info' }}
+                </mat-icon>
+                <span>{{ restriction.label }}</span>
+                @if (restriction.isMatched) {
+                  <span class="restriction-badge__tag">Ваш профіль</span>
+                }
+              </span>
+            }
+          </div>
+        } @else {
+          <p class="empty-note">Для цього продукту дієтичних обмежень не зазначено.</p>
+        }
+      </section>
+
+      <section aria-labelledby="details-micros-heading">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h3 id="details-micros-heading" class="section-title">Вітаміни та мінерали</h3>
+          <span class="text-[12px] font-medium text-[var(--nf-muted)]">на 100 г</span>
+        </div>
+
+        @if (micronutrientItems().length > 0) {
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            @for (micro of micronutrientItems(); track micro.label) {
+              <div class="micro-box">
+                <span class="micro-box__label">{{ micro.label }}</span>
+                <span class="micro-box__value">
+                  {{ micro.value | number: '1.0-2' }} {{ micro.unit }}
+                </span>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="empty-note">Дані про мікронутрієнти для цього продукту відсутні.</p>
+        }
+      </section>
+
+      @if (hasIngredientsOrAllergens()) {
+        <section aria-labelledby="details-composition-heading" class="flex flex-col gap-3">
+          <h3 id="details-composition-heading" class="section-title">Склад та алергени</h3>
+
+          @if (product().ingredientsText) {
+            <div class="ingredients-box">
+              <span class="ingredients-box__label">Інгредієнти</span>
+              <p class="ingredients-box__text">{{ product().ingredientsText }}</p>
+            </div>
+          }
+
+          @if (formattedAllergens().length > 0) {
+            <div>
+              <span class="sub-label">Алергени</span>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                @for (allergen of formattedAllergens(); track allergen) {
+                  <span class="tag-pill tag-pill--allergen">{{ allergen }}</span>
+                }
+              </div>
+            </div>
+          }
+
+          @if (formattedTraces().length > 0) {
+            <div>
+              <span class="sub-label">Можливі сліди</span>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                @for (trace of formattedTraces(); track trace) {
+                  <span class="tag-pill tag-pill--trace">{{ trace }}</span>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  </mat-dialog-content>
+
+  <div class="details-modal__actions">
+    <button type="button" class="modal-btn modal-btn--secondary" (click)="onClose()">
+      Закрити
+    </button>
+
+    @if (canImport()) {
+      <button type="button" class="modal-btn modal-btn--outline" (click)="onImport()">
+        <mat-icon fontSet="material-symbols-outlined" class="!w-[18px] !h-[18px] !text-[18px]" aria-hidden="true">
+          download
+        </mat-icon>
+        <span>Імпортувати</span>
+      </button>
+    }
+
+    <button type="button" class="modal-btn modal-btn--primary" (click)="onAddToDiary()">
+      <mat-icon fontSet="material-symbols-outlined" class="!w-[18px] !h-[18px] !text-[18px]" aria-hidden="true">
+        add_circle
+      </mat-icon>
+      <span>Додати в щоденник</span>
+    </button>
+  </div>
+</div>
