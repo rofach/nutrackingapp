@@ -16,7 +16,7 @@ public interface IProductRepository
 public interface IFoodDiaryRepository
 {
     Task<FoodDiaryEntry?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<FoodDiaryEntry>> GetByDateRangeAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<FoodDiaryEntry>> GetByDateRangeAsync(DateOnly from, DateOnly to, Guid userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FoodDiaryEntry>> GetByDateAndMealTypeAsync(DateOnly date, MealType mealType, Guid? userId = null, CancellationToken cancellationToken = default);
     Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FoodDiaryEntry>> AddRangeAsync(IEnumerable<FoodDiaryEntry> entries, CancellationToken cancellationToken = default);

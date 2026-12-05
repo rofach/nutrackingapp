@@ -11,6 +11,7 @@ namespace NutritionTrackingApp.Application.Services.FoodDiary;
 
 public interface IFoodDiaryService
 {
+    Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> GetEntriesAsync(GetFoodDiaryEntriesQueryDto query, CancellationToken cancellationToken = default);
     Task<Result<FoodDiaryEntryResponseDto>> CreateEntryAsync(CreateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> DuplicateMealAsync(DuplicateMealDto dto, CancellationToken cancellationToken = default);
     Task<Result> DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default);
@@ -24,6 +25,7 @@ public sealed class FoodDiaryService : IFoodDiaryService
     private readonly IValidator<CreateFoodDiaryEntryDto> _validator;
     private readonly IValidator<DuplicateMealDto> _duplicateMealValidator;
     private readonly IValidator<UpdateFoodDiaryEntryDto> _updateValidator;
+    private readonly IValidator<GetFoodDiaryEntriesQueryDto> _getEntriesValidator;
     private readonly ICurrentUserService? _currentUserService;
 
     public FoodDiaryService(
@@ -53,7 +55,6 @@ public sealed class FoodDiaryService : IFoodDiaryService
     {
     }
 
-    [ActivatorUtilitiesConstructor]
     public FoodDiaryService(
         IFoodDiaryRepository foodDiaryRepository,
         IProductRepository productRepository,
@@ -61,13 +62,54 @@ public sealed class FoodDiaryService : IFoodDiaryService
         IValidator<DuplicateMealDto> duplicateMealValidator,
         IValidator<UpdateFoodDiaryEntryDto> updateValidator,
         ICurrentUserService? currentUserService)
+        : this(foodDiaryRepository, productRepository, validator, duplicateMealValidator, updateValidator, new GetFoodDiaryEntriesQueryDtoValidator(), currentUserService)
+    {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public FoodDiaryService(
+        IFoodDiaryRepository foodDiaryRepository,
+        IProductRepository productRepository,
+        IValidator<CreateFoodDiaryEntryDto> validator,
+        IValidator<DuplicateMealDto> duplicateMealValidator,
+        IValidator<UpdateFoodDiaryEntryDto> updateValidator,
+        IValidator<GetFoodDiaryEntriesQueryDto> getEntriesValidator,
+        ICurrentUserService? currentUserService)
     {
         _updateValidator = updateValidator ?? throw new ArgumentNullException(nameof(updateValidator));
+        _getEntriesValidator = getEntriesValidator ?? throw new ArgumentNullException(nameof(getEntriesValidator));
         _foodDiaryRepository = foodDiaryRepository ?? throw new ArgumentNullException(nameof(foodDiaryRepository));
         _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
         _validator = validator ?? throw new ArgumentNullException(nameof(validator));
         _duplicateMealValidator = duplicateMealValidator ?? throw new ArgumentNullException(nameof(duplicateMealValidator));
         _currentUserService = currentUserService;
+    }
+
+    public async Task<Result<IReadOnlyList<FoodDiaryEntryResponseDto>>> GetEntriesAsync(
+        GetFoodDiaryEntriesQueryDto query,
+        CancellationToken cancellationToken = default)
+    {
+        if (_currentUserService is not null &&
+            (!_currentUserService.IsAuthenticated || !_currentUserService.UserId.HasValue || _currentUserService.UserId.Value == Guid.Empty))
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Unauthorized("Auth.Unauthorized", "Authentication is required."));
+
+        if (query is null)
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Validation("Query", "Query parameters cannot be null."));
+
+        var validationResult = await _getEntriesValidator.ValidateAsync(query, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            var firstError = validationResult.Errors[0];
+            return Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(Error.Validation(firstError.PropertyName, firstError.ErrorMessage));
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveFrom = query.From ?? query.Date ?? query.To ?? today;
+        var effectiveTo = query.To ?? query.Date ?? query.From ?? today;
+        var userId = _currentUserService?.UserId ?? Guid.Empty;
+
+        var entries = await _foodDiaryRepository.GetByDateRangeAsync(effectiveFrom, effectiveTo, userId, cancellationToken);
+        return Result.Success<IReadOnlyList<FoodDiaryEntryResponseDto>>(entries.Select(MapToDto).ToList());
     }
 
     public async Task<Result<FoodDiaryEntryResponseDto>> CreateEntryAsync(CreateFoodDiaryEntryDto dto, CancellationToken cancellationToken = default)

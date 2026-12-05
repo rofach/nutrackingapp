@@ -117,6 +117,55 @@ public class AuthApiIntegrationTests : IClassFixture<AuthApiIntegrationTests.Tes
     }
 
     [Fact]
+    public async Task GetFoodDiaryEntries_SupportsDateAndRangeQueries_ValidatesRange_AndIsolatesUsers()
+    {
+        using var userAClient = _factory.CreateClient();
+        using var userBClient = _factory.CreateClient();
+
+        await RegisterAndAuthenticateAsync(userAClient, $"diary-a-{Guid.NewGuid():N}@example.com");
+        await RegisterAndAuthenticateAsync(userBClient, $"diary-b-{Guid.NewGuid():N}@example.com");
+
+        var products = await userAClient.GetFromJsonAsync<List<ProductDto>>("/api/v1/products", JsonOptions);
+        Assert.NotNull(products);
+        Assert.NotEmpty(products!);
+
+        var day1 = new DateOnly(2026, 11, 27);
+        var day2 = new DateOnly(2026, 11, 28);
+
+        var createADay1 = await userAClient.PostAsJsonAsync("/api/v1/food-diary/entries",
+            new CreateFoodDiaryEntryDto(products[0].Id, day1, MealType.Breakfast, 100));
+        Assert.Equal(HttpStatusCode.Created, createADay1.StatusCode);
+
+        var createADay2 = await userAClient.PostAsJsonAsync("/api/v1/food-diary/entries",
+            new CreateFoodDiaryEntryDto(products[0].Id, day2, MealType.Dinner, 200));
+        Assert.Equal(HttpStatusCode.Created, createADay2.StatusCode);
+
+        var createBDay1 = await userBClient.PostAsJsonAsync("/api/v1/food-diary/entries",
+            new CreateFoodDiaryEntryDto(products[0].Id, day1, MealType.Lunch, 300));
+        Assert.Equal(HttpStatusCode.Created, createBDay1.StatusCode);
+
+        var userADay1Entries = await userAClient.GetFromJsonAsync<List<FoodDiaryEntryResponseDto>>(
+            "/api/v1/food-diary/entries?date=2026-11-27", JsonOptions);
+        var singleEntryA = Assert.Single(userADay1Entries!);
+        Assert.Equal(day1, singleEntryA.Date);
+        Assert.Equal(MealType.Breakfast, singleEntryA.MealType);
+        Assert.Equal(100, singleEntryA.WeightGrams);
+
+        var userBDay1Entries = await userBClient.GetFromJsonAsync<List<FoodDiaryEntryResponseDto>>(
+            "/api/v1/food-diary/entries?date=2026-11-27", JsonOptions);
+        var singleEntryB = Assert.Single(userBDay1Entries!);
+        Assert.Equal(MealType.Lunch, singleEntryB.MealType);
+        Assert.Equal(300, singleEntryB.WeightGrams);
+
+        var userARangeEntries = await userAClient.GetFromJsonAsync<List<FoodDiaryEntryResponseDto>>(
+            "/api/v1/food-diary/entries?from=2026-11-27&to=2026-11-28", JsonOptions);
+        Assert.Equal(2, userARangeEntries!.Count);
+
+        var invalidRangeResponse = await userAClient.GetAsync("/api/v1/food-diary/entries?from=2026-11-29&to=2026-11-27");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRangeResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task ModerationEndpoint_AllowsModeratorAndForbidsRegularUser()
     {
         using var userClient = _factory.CreateClient();

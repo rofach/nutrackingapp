@@ -79,13 +79,19 @@ public class FoodDiaryRepository : IFoodDiaryRepository
         return await _context.FoodDiaryEntries.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<FoodDiaryEntry>> GetByDateRangeAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FoodDiaryEntry>> GetByDateRangeAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
         return await _context.FoodDiaryEntries
             .AsNoTracking()
-            .Where(e => e.Date >= from && e.Date <= to)
+            .Where(e => e.UserId == userId && e.Date >= from && e.Date <= to)
             .OrderBy(e => e.Date)
             .ThenBy(e => e.MealType)
+            .ThenBy(e => e.CreatedAt)
+            .ThenBy(e => e.Id)
             .ToListAsync(cancellationToken);
     }
 
