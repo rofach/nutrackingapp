@@ -306,11 +306,132 @@ public class ExternalProductSearchTests
         Assert.True(result.IsSuccess);
         Assert.True(result.Value.IsRestricted);
         Assert.Equal([DietaryRestriction.LactoseFree], result.Value.MatchedRestrictions);
+        Assert.Equal([DietaryRestriction.LactoseFree], result.Value.RestrictedFor);
         _repositoryMock.Verify(
             r => r.AddAsync(
                 It.Is<Product>(p => p.RestrictedFor.Contains(DietaryRestriction.LactoseFree)),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task SearchProductsAggregated_ReturnsFullRestrictedForSeparatelyFromMatchedRestrictionsAndPersistsMetadata()
+    {
+        var userId = Guid.NewGuid();
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.SetupGet(c => c.UserId).Returns(userId);
+        currentUser.SetupGet(c => c.IsAuthenticated).Returns(true);
+        currentUser.SetupGet(c => c.Role).Returns(UserRole.User);
+
+        var profileService = new Mock<IUserProfileService>();
+        profileService
+            .Setup(p => p.GetActiveRestrictionsAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([DietaryRestriction.LactoseFree]);
+
+        _repositoryMock
+            .Setup(r => r.GetAllAsync("печиво", It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        _repositoryMock
+            .Setup(r => r.GetByExternalIdAsync("openfoodfacts:4820001112223", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Product?)null);
+
+        _externalAdapterMock
+            .Setup(a => a.SearchProductsAsync("печиво", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success<IReadOnlyList<ExternalProductDto>>(
+            [
+                new ExternalProductDto(
+                    "openfoodfacts:4820001112223",
+                    ProductSource.OpenFoodFacts,
+                    "Печиво з горіхами",
+                    "Biscuits",
+                    450,
+                    7.5,
+                    21.0,
+                    58.0,
+                    RestrictedFor: [DietaryRestriction.GlutenFree, DietaryRestriction.LactoseFree, DietaryRestriction.Vegan],
+                    Brand: "Світоч",
+                    IngredientsText: "Борошно пшеничне, молоко сухе, цукор",
+                    Allergens: ["en:gluten", "en:milk"],
+                    Traces: ["en:nuts"],
+                    ImageUrl: "https://images.openfoodfacts.org/biscuits.jpg")
+            ]));
+
+        var sut = new ProductService(
+            _repositoryMock.Object,
+            new CreateProductDtoValidator(),
+            new SearchProductsQueryDtoValidator(),
+            new ImportExternalProductDtoValidator(),
+            _externalAdapterMock.Object,
+            new ExternalFoodApiOptions { EnableLocalCaching = true },
+            currentUser.Object,
+            profileService.Object);
+
+        var result = await sut.SearchProductsAggregatedAsync(new SearchProductsQueryDto("печиво"));
+
+        Assert.True(result.IsSuccess);
+        var dto = Assert.Single(result.Value);
+        Assert.True(dto.IsRestricted);
+        Assert.Equal([DietaryRestriction.LactoseFree], dto.MatchedRestrictions);
+        Assert.Equal(
+            [DietaryRestriction.GlutenFree, DietaryRestriction.LactoseFree, DietaryRestriction.Vegan],
+            dto.RestrictedFor);
+        Assert.Equal("Світоч", dto.Brand);
+        Assert.Equal("Борошно пшеничне, молоко сухе, цукор", dto.IngredientsText);
+        Assert.Equal(["en:gluten", "en:milk"], dto.Allergens);
+        Assert.Equal(["en:nuts"], dto.Traces);
+        Assert.Equal("https://images.openfoodfacts.org/biscuits.jpg", dto.ImageUrl);
+
+        _repositoryMock.Verify(
+            r => r.AddAsync(
+                It.Is<Product>(p =>
+                    p.Brand == "Світоч" &&
+                    p.IngredientsText == "Борошно пшеничне, молоко сухе, цукор" &&
+                    p.Allergens.Contains("en:milk") &&
+                    p.Traces.Contains("en:nuts") &&
+                    p.ImageUrl == "https://images.openfoodfacts.org/biscuits.jpg"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task GetProductById_ReturnsRestrictedForAndMetadataEvenWhenUserHasNoRestrictions()
+    {
+        var productId = Guid.NewGuid();
+        var product = new Product
+        {
+            Id = productId,
+            Name = "Йогурт грецький",
+            Category = "Dairy",
+            Calories = 65,
+            ProteinGrams = 9,
+            FatGrams = 2,
+            CarbsGrams = 3.5,
+            Source = ProductSource.OpenFoodFacts,
+            ExternalId = "openfoodfacts:482000123",
+            RestrictedFor = [DietaryRestriction.LactoseFree, DietaryRestriction.Vegan],
+            Brand = "Галичина",
+            IngredientsText = "Молоко коров'яче, закваска",
+            Allergens = ["en:milk"],
+            Traces = ["en:nuts"],
+            ImageUrl = "https://images.openfoodfacts.org/yogurt.jpg"
+        };
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(product);
+
+        var sut = CreateService(enableLocalCaching: true);
+        var result = await sut.GetProductByIdAsync(productId);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Value.IsRestricted);
+        Assert.Null(result.Value.MatchedRestrictions);
+        Assert.Equal([DietaryRestriction.LactoseFree, DietaryRestriction.Vegan], result.Value.RestrictedFor);
+        Assert.Equal("Галичина", result.Value.Brand);
+        Assert.Equal("Молоко коров'яче, закваска", result.Value.IngredientsText);
+        Assert.Equal(["en:milk"], result.Value.Allergens);
+        Assert.Equal(["en:nuts"], result.Value.Traces);
+        Assert.Equal("https://images.openfoodfacts.org/yogurt.jpg", result.Value.ImageUrl);
     }
 
     private ProductService CreateService(bool enableLocalCaching) => new(

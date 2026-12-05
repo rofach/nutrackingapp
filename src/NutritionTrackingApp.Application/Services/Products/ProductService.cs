@@ -299,10 +299,18 @@ public class ProductService : IProductService
                 var existing = await _productRepository.GetByExternalIdAsync(external.ExternalId, cancellationToken);
                 if (existing is not null)
                 {
-                    dtoToAdd = MapToDto(existing);
                     explicitRestrictions = existing.RestrictedFor.Count > 0
                         ? existing.RestrictedFor
                         : external.RestrictedFor;
+                    dtoToAdd = MapToDto(existing) with
+                    {
+                        RestrictedFor = explicitRestrictions?.ToList() ?? [],
+                        Brand = existing.Brand ?? TrimAndTruncate(external.Brand, 200),
+                        IngredientsText = existing.IngredientsText ?? TrimAndTruncate(external.IngredientsText, 4000),
+                        Allergens = existing.Allergens.Count > 0 ? existing.Allergens.ToList() : NormalizeTagList(external.Allergens),
+                        Traces = existing.Traces.Count > 0 ? existing.Traces.ToList() : NormalizeTagList(external.Traces),
+                        ImageUrl = existing.ImageUrl ?? TrimAndTruncate(external.ImageUrl, 1000)
+                    };
                 }
                 else
                 {
@@ -317,6 +325,11 @@ public class ProductService : IProductService
                         ExternalId = external.ExternalId.Trim(),
                         Source = external.Source,
                         RestrictedFor = external.RestrictedFor?.Distinct().ToList() ?? new List<DietaryRestriction>(),
+                        Brand = TrimAndTruncate(external.Brand, 200),
+                        IngredientsText = TrimAndTruncate(external.IngredientsText, 4000),
+                        Allergens = NormalizeTagList(external.Allergens),
+                        Traces = NormalizeTagList(external.Traces),
+                        ImageUrl = TrimAndTruncate(external.ImageUrl, 1000),
                         Micronutrients = MapToEntity(external.Micronutrients)
                     };
 
@@ -327,6 +340,7 @@ public class ProductService : IProductService
             }
             else
             {
+                explicitRestrictions = external.RestrictedFor;
                 dtoToAdd = new ProductDto(
                     Guid.Empty,
                     trimmedName,
@@ -337,8 +351,13 @@ public class ProductService : IProductService
                     external.CarbsGrams,
                     external.ExternalId,
                     external.Source,
-                    external.Micronutrients);
-                explicitRestrictions = external.RestrictedFor;
+                    external.Micronutrients,
+                    RestrictedFor: explicitRestrictions?.Distinct().ToList() ?? [],
+                    Brand: TrimAndTruncate(external.Brand, 200),
+                    IngredientsText: TrimAndTruncate(external.IngredientsText, 4000),
+                    Allergens: NormalizeTagList(external.Allergens),
+                    Traces: NormalizeTagList(external.Traces),
+                    ImageUrl: TrimAndTruncate(external.ImageUrl, 1000));
             }
 
             merged.Add(ApplyRestrictions(dtoToAdd, explicitRestrictions, restrictions));
@@ -383,7 +402,13 @@ public class ProductService : IProductService
                 dto.CarbsGrams,
                 trimmedExternalId,
                 dto.Source,
-                dto.Micronutrients);
+                dto.Micronutrients,
+                RestrictedFor: dto.RestrictedFor?.Distinct().ToList() ?? [],
+                Brand: TrimAndTruncate(dto.Brand, 200),
+                IngredientsText: TrimAndTruncate(dto.IngredientsText, 4000),
+                Allergens: NormalizeTagList(dto.Allergens),
+                Traces: NormalizeTagList(dto.Traces),
+                ImageUrl: TrimAndTruncate(dto.ImageUrl, 1000));
 
             return Result.Success(ApplyRestrictions(uncachedDto, dto.RestrictedFor, restrictions));
         }
@@ -399,6 +424,11 @@ public class ProductService : IProductService
             ExternalId = trimmedExternalId,
             Source = dto.Source,
             RestrictedFor = dto.RestrictedFor?.Distinct().ToList() ?? new List<DietaryRestriction>(),
+            Brand = TrimAndTruncate(dto.Brand, 200),
+            IngredientsText = TrimAndTruncate(dto.IngredientsText, 4000),
+            Allergens = NormalizeTagList(dto.Allergens),
+            Traces = NormalizeTagList(dto.Traces),
+            ImageUrl = TrimAndTruncate(dto.ImageUrl, 1000),
             Micronutrients = MapToEntity(dto.Micronutrients)
         };
 
@@ -458,8 +488,35 @@ public class ProductService : IProductService
         p.ExternalId,
         p.Source,
         MapToDto(p.Micronutrients),
-        p.CreatedByUserId
+        p.CreatedByUserId,
+        RestrictedFor: p.RestrictedFor.ToList(),
+        Brand: p.Brand,
+        IngredientsText: p.IngredientsText,
+        Allergens: p.Allergens.ToList(),
+        Traces: p.Traces.ToList(),
+        ImageUrl: p.ImageUrl
     );
+
+    private static string? TrimAndTruncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var trimmed = value.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
+    }
+
+    private static List<string> NormalizeTagList(IReadOnlyList<string>? tags)
+    {
+        if (tags is null || tags.Count == 0)
+            return new List<string>();
+
+        return tags
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     private static ProductMicronutrientsDto? MapToDto(ProductMicronutrients? m)
     {

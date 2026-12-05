@@ -34,6 +34,11 @@ import {
   ProductService,
 } from '../product';
 import { ProductCard } from '../product-card/product-card';
+import {
+  ProductDetailsModal,
+  ProductDetailsModalData,
+  ProductDetailsModalResult,
+} from '../product-details-modal/product-details-modal';
 import { EMPTY_PRODUCT_ID, PagedResult, Product } from '../product.model';
 
 interface SearchContext {
@@ -387,6 +392,33 @@ export class ProductsCatalog {
       });
   }
 
+  protected openProductDetailsModal(product: Product): void {
+    const dialogRef = this.dialog.open<
+      ProductDetailsModal,
+      ProductDetailsModalData,
+      ProductDetailsModalResult | undefined
+    >(ProductDetailsModal, {
+      width: '620px',
+      maxWidth: '95vw',
+      autoFocus: 'first-eligible',
+      data: { product },
+    });
+
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        if (!result) {
+          return;
+        }
+        if (result.action === 'addToDiary') {
+          this.openAddToDiaryModal(result.product);
+        } else if (result.action === 'import') {
+          this.onImportProduct(result.product);
+        }
+      });
+  }
+
   protected openAddToDiaryModal(product: Product): void {
     this.dialog.open<DiaryEntryModal, DiaryEntryModalData, FoodDiaryEntryResponseDto | undefined>(
       DiaryEntryModal,
@@ -492,6 +524,12 @@ export class ProductsCatalog {
         fatGrams: product.fatGrams,
         carbsGrams: product.carbsGrams,
         micronutrients: product.micronutrients ?? null,
+        restrictedFor: product.restrictedFor ?? null,
+        brand: product.brand ?? null,
+        ingredientsText: product.ingredientsText ?? null,
+        allergens: product.allergens ?? null,
+        traces: product.traces ?? null,
+        imageUrl: product.imageUrl ?? null,
       })
       .pipe(
         finalize(() => {
@@ -509,6 +547,12 @@ export class ProductsCatalog {
             ...imported,
             isRestricted: imported.isRestricted ?? product.isRestricted,
             matchedRestrictions: imported.matchedRestrictions ?? product.matchedRestrictions,
+            restrictedFor: imported.restrictedFor ?? product.restrictedFor,
+            brand: imported.brand ?? product.brand,
+            ingredientsText: imported.ingredientsText ?? product.ingredientsText,
+            allergens: imported.allergens ?? product.allergens,
+            traces: imported.traces ?? product.traces,
+            imageUrl: imported.imageUrl ?? product.imageUrl,
           };
 
           this.allMergedProducts.update((items) =>

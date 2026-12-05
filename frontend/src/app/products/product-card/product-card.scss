@@ -98,6 +98,55 @@
   line-height: 1.35;
 }
 
+.details-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--nf-card-border);
+  background-color: var(--nf-surface);
+  color: var(--nf-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+
+  &:hover {
+    border-color: var(--nf-primary);
+    background-color: #f9fafb;
+    color: var(--nf-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nf-primary);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 640px) {
+    height: 32px;
+    padding: 0 12px;
+  }
+}
+
+.details-btn--selected {
+  border-color: rgb(255 255 255 / 45%);
+  background-color: rgb(255 255 255 / 18%);
+  color: #ffffff;
+
+  &:hover {
+    border-color: #ffffff;
+    background-color: rgb(255 255 255 / 28%);
+    color: #ffffff;
+  }
+}
+
 .import-btn {
   display: inline-flex;
   align-items: center;

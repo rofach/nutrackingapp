@@ -7,7 +7,7 @@ namespace NutritionTrackingApp.Infrastructure.ExternalApis;
 internal static partial class OpenFoodFactsQueryBuilder
 {
     private const string SearchFields =
-        "code,product_name,product_name_uk,product_name_en,lang,lc,languages,countries,origins,brands,categories,nutriments,allergens,traces,labels,ingredients_analysis";
+        "code,product_name,product_name_uk,product_name_en,lang,lc,languages,countries,origins,brands,categories,nutriments,allergens,traces,labels,ingredients_analysis,ingredients_text,ingredients_text_uk,ingredients_text_en,image_front_url,image_front_small_url,image_url";
 
     private static readonly HashSet<string> LuceneOperators = new(StringComparer.Ordinal)
     {

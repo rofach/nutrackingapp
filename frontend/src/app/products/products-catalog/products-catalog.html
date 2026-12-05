@@ -174,16 +174,29 @@
         <span class="text-[13px] font-bold text-[var(--nf-text)]">
           Обрано: {{ selected.name }}
         </span>
-        <button
-          type="button"
-          class="action-btn !min-h-[36px] !px-3.5 !text-[13px] gap-1.5"
-          (click)="openAddToDiaryModal(selected)"
-        >
-          <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
-            add_circle
-          </mat-icon>
-          <span>Додати в щоденник</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 rounded-[8px] border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 text-[13px] font-semibold cursor-pointer"
+            (click)="openProductDetailsModal(selected)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+              info
+            </mat-icon>
+            <span>Детальніше</span>
+          </button>
+
+          <button
+            type="button"
+            class="action-btn !min-h-[36px] !px-3.5 !text-[13px] gap-1.5"
+            (click)="openAddToDiaryModal(selected)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" class="!w-4 !h-4 !text-[16px]" aria-hidden="true">
+              add_circle
+            </mat-icon>
+            <span>Додати в щоденник</span>
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
@@ -295,6 +308,7 @@
           (selectProduct)="onSelectProduct($event)"
           (importProduct)="onImportProduct($event)"
           (addToDiary)="openAddToDiaryModal($event)"
+          (viewDetails)="openProductDetailsModal($event)"
         />
       }
     </div>

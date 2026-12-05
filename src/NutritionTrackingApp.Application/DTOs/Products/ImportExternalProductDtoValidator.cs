@@ -26,6 +26,18 @@ public class ImportExternalProductDtoValidator : AbstractValidator<ImportExterna
         RuleFor(x => x.CarbsGrams)
             .GreaterThanOrEqualTo(0).WithMessage("Carbohydrates cannot be negative.");
 
+        RuleFor(x => x.Brand)
+            .MaximumLength(200).When(x => x.Brand is not null)
+            .WithMessage("Brand cannot exceed 200 characters.");
+
+        RuleFor(x => x.IngredientsText)
+            .MaximumLength(4000).When(x => x.IngredientsText is not null)
+            .WithMessage("Ingredients text cannot exceed 4000 characters.");
+
+        RuleFor(x => x.ImageUrl)
+            .MaximumLength(1000).When(x => x.ImageUrl is not null)
+            .WithMessage("Image URL cannot exceed 1000 characters.");
+
         When(x => x.Micronutrients is not null, () =>
         {
             RuleFor(x => x.Micronutrients!.VitaminAMcg)
