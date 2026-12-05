@@ -2,7 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { Service, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { API_BASE_URL } from '../api-config';
-import { UpdateUserProfileDto, UserProfileDto } from '../models/profile.models';
+import {
+  DietaryRestriction,
+  UpdateDietaryRestrictionsDto,
+  UpdateUserProfileDto,
+  UserProfileDto,
+} from '../models/profile.models';
 
 @Service()
 export class ProfileService {
@@ -13,6 +18,9 @@ export class ProfileService {
   private readonly profileState = signal<UserProfileDto | null>(null);
 
   readonly profile = this.profileState.asReadonly();
+  readonly dietaryRestrictions = computed<readonly DietaryRestriction[]>(
+    () => this.profileState()?.dietaryRestrictions ?? [],
+  );
   readonly dailyCalorieTarget = computed<number>(
     () => this.profileState()?.dailyCalorieTarget ?? 2000,
   );
@@ -38,6 +46,12 @@ export class ProfileService {
   updateProfile(dto: UpdateUserProfileDto): Observable<UserProfileDto> {
     return this.http
       .put<UserProfileDto>(this.baseUrl, dto)
+      .pipe(tap((profile) => this.profileState.set(profile)));
+  }
+
+  updateDietaryRestrictions(dto: UpdateDietaryRestrictionsDto): Observable<UserProfileDto> {
+    return this.http
+      .put<UserProfileDto>(`${this.baseUrl}/dietary-restrictions`, dto)
       .pipe(tap((profile) => this.profileState.set(profile)));
   }
 
