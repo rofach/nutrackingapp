@@ -1,7 +1,7 @@
 # Feature: External Food API & Recipe Search by Ingredients (Spoonacular / OpenFoodFacts)
 
 ## 1. Overview & User Story
-- **Feature ID**: `NTA-67`
+- **Feature ID**: `NTA-67`, `NTA-98`
 - **Module**: Products & Recipes (External Integrations)
 - **Target Audience**: All authenticated users searching food items and recipes by available ingredients.
 - **User Story**:
@@ -40,7 +40,22 @@
      - If no local products were found, return a controlled `Result.Failure` (`ExternalApiUnavailable`).
    - No unhandled exceptions may propagate from external HTTP calls.
 
-6. **Recipe Search by Ingredients**:
+6. **OpenFoodFacts Search-a-licious, Aggressor-Country & Russian-Language Filtering, and UA/EU Prioritization (`NTA-98`)**:
+   - Product search against OpenFoodFacts uses the **Search-a-licious** API (`https://search.openfoodfacts.org/search`, configurable via `ExternalFoodApis:OpenFoodFacts:SearchBaseUrl`) with `langs=uk&langs=en` and over-fetching (`FetchPageSize = 30`, returning up to `MaxResults = 10` items after filtering).
+   - User search input is sanitized/escaped before building the Lucene `q` parameter so special Lucene characters and boolean operators cannot cause `400 Bad Request` or query injection.
+   - **Server-side filtering & boosting**:
+     - Excludes aggressor-country GS1 barcode prefixes (`-code:46*` for Russia `460–469`, `-code:481*` for Belarus `481`).
+     - Excludes aggressor-country tags and origins (`-countries:"en:russia" -countries:"en:belarus" -origins:"en:russia" -origins:"en:belarus"`).
+     - Excludes Russian-primary and Russian-only products (`-lang:ru -(languages:"en:russian" AND -languages:"en:ukrainian")`) while preserving authentic Ukrainian products that carry multilingual tags.
+     - Applies soft Lucene boosts prioritizing Ukraine (`countries:"en:ukraine"^10`) and European countries (`^4`) with fallback to other allowed countries.
+   - **Client-side post-filtering & re-ranking**:
+     - Re-validates excluded barcode prefixes, excluded countries/origins, and Russian language metadata (`lang == "ru"`, `lc == "ru"`, or `en:russian` without `en:ukrainian`).
+     - Applies a Cyrillic heuristic to reject Russian-language names containing Russian-only letters (`ы`, `ъ`, `э`, `ё`) or Cyrillic names lacking Ukrainian context (`product_name_uk`, `lang == "uk"`, `en:ukraine`, or `482*` barcode).
+     - Re-ranks surviving candidates deterministically: **Tier 1 (Ukraine: `en:ukraine` / `482*` / `lang == "uk"` / `product_name_uk`) → Tier 2 (EU / Europe countries or European GS1 prefixes) → Tier 3 (other allowed countries)**, preferring products with populated calorie/macro values within each tier.
+     - Resolves display name in order: `product_name_uk` → non-Russian `product_name_en` → `product_name`.
+   - **Local cache hygiene**: Startup seeding/cleanup removes unreferenced cached `OpenFoodFacts` products whose `ExternalId` starts with excluded barcode prefixes (`openfoodfacts:46`, `openfoodfacts:481`).
+
+7. **Recipe Search by Ingredients**:
    - Accepts a comma-separated list of ingredients (`ingredients`, required, non-empty) and optional `limit` (`1..20`, default `10`).
    - Uses Spoonacular (`/recipes/findByIngredients`). In `OpenFoodFactsOnly` mode, returns `200 OK` with an empty array `[]`.
 
@@ -175,3 +190,8 @@ Searches recipes matching the provided ingredients.
 - **Given** neither local DB nor external API has matches
 - **When** calling `GET /api/v1/products/search?query=xyznonexistent`
 - **Then** return `200 OK` with `[]`.
+
+### Scenario 6: Aggressor-country and Russian-language filtering with UA/EU prioritization (`NTA-98`)
+- **Given** OpenFoodFacts Search-a-licious returns a mix of Ukrainian (`482*`), European (`590*`/`400*`), Russian (`460*` even if mislabeled `en:japan` + `lang=en`), Belarusian (`481*`), and Russian-language (`lang=ru` or `[ыъэё]`) products
+- **When** calling `OpenFoodFactsAdapter.SearchProductsAsync`
+- **Then** all Russian, Belarusian, and Russian-language items are excluded, authentic Ukrainian products with multilingual tags (`en:ukrainian` + `en:russian`) are retained, and results are ordered Ukraine first, then Europe, then other allowed countries.
