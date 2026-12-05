@@ -15,13 +15,13 @@
   - On app initialization, hydrate auth state from `localStorage`. If the token is missing, malformed, or expired (`expiresAtUtc <= now`), clear storage and treat the user as unauthenticated.
 - **Google Identity Services (GIS) OAuth**:
   - Login and Register pages render an official Google Sign-In button initialized with `GOOGLE_CLIENT_ID`.
-  - Receiving a Google `IdToken` credential calls `POST /api/v1/auth/google` with `{ "idToken": string }`, stores the returned JWT, and redirects to the target route (`/products` or `returnUrl`).
+  - Receiving a Google `IdToken` credential calls `POST /api/v1/auth/google` with `{ "idToken": string }`, stores the returned JWT, and redirects first-time users (no profile onboarding data and not yet completed/skipped locally) to `/onboarding`, or returning users to the target route (`/products` or `returnUrl`).
 - **Logout**:
   - Clears stored token and user session immediately and navigates to `/auth/login`.
 - **Automatic Bearer Header (`authInterceptor`)**:
   - Attaches `Authorization: Bearer <accessToken>` to outgoing API requests when a valid token is present (excluding anonymous auth endpoints `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/google`).
 - **Route Protection (`authGuard` & `guestGuard`)**:
-  - `authGuard` protects all private routes (`/products`, `/diary`, `/calculator`, `/water`, `/profile`). Unauthenticated users are redirected to `/auth/login?returnUrl=<requestedUrl>`.
+  - `authGuard` protects all private routes (`/onboarding`, `/products`, `/diary`, `/calculator`, `/water`, `/profile`). Unauthenticated users are redirected to `/auth/login?returnUrl=<requestedUrl>`.
   - `guestGuard` protects `/auth/login` and `/auth/register`. Already authenticated users are redirected to `/products`.
 
 ### 2.2 Centralized Error Handling & Loading State
@@ -47,7 +47,7 @@
   - **Вода** (`/water`) — routed section (`WaterTracker`).
   - **Профіль** (`/profile`) — routed section (`ProfilePage`, `NTA-99`).
 - Displays the signed-in user's `displayName` (or `email`) and a **Вийти** (Logout) button.
-- Public auth routes (`/auth/login`, `/auth/register`) render without the authenticated sidebar/bottom-nav shell.
+- Public auth routes (`/auth/login`, `/auth/register`) and the post-registration onboarding route (`/onboarding`, `NTA-102`) render without the authenticated sidebar/bottom-nav shell.
 
 ---
 
@@ -113,7 +113,7 @@ export interface ApiErrorDto {
 
 ## 5. Acceptance Criteria (Given-When-Then)
 
-1. **User Registration**: Given a guest on `/auth/register`, when submitting valid email, password (≥ 8 chars, upper, lower, digit), and optional display name, then `POST /api/v1/auth/register` succeeds, JWT is saved in `localStorage`, and the user is redirected to `/products`.
+1. **User Registration**: Given a guest on `/auth/register`, when submitting valid email, password (≥ 8 chars, upper, lower, digit), and optional display name, then `POST /api/v1/auth/register` succeeds, JWT is saved in `localStorage`, and the user is redirected to `/onboarding` (see `specs/21-frontend-onboarding.md`).
 2. **User Login & Bearer Header**: Given a registered user on `/auth/login`, when submitting valid credentials, then JWT is stored and subsequent calls (e.g. `GET /api/v1/products`) automatically include `Authorization: Bearer <token>`.
 3. **User Logout**: Given an authenticated user, when clicking "Вийти", then JWT and user session are cleared and the user is redirected to `/auth/login`.
 4. **Protected Route Guard**: Given an unauthenticated user navigating to `/products` or `/diary`, then `authGuard` redirects to `/auth/login?returnUrl=...`.
