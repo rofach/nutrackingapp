@@ -18,8 +18,9 @@
 
 2. **Creation & Validation**:
    - Product `name` is required, cannot be empty or whitespace-only, and cannot exceed 200 characters.
+   - Product `category` is optional, and when provided cannot exceed 100 characters.
    - Nutrients (`calories`, `proteinGrams`, `fatGrams`, `carbsGrams`) must be non-negative (`>= 0`).
-   - If any nutrient is negative (e.g., `calories < 0`) or `name` is empty/invalid, return HTTP 400 Bad Request with error code and description.
+   - If any nutrient is negative (e.g., `calories < 0`), `name` is empty/invalid, or `category` exceeds 100 characters, return HTTP 400 Bad Request with error code and description.
    - Successfully created products are assigned a unique identifier (`Guid`) and returned with HTTP 201 Created and `Location` header pointing to the product URL.
 
 3. **Search & Filtering**:
@@ -113,7 +114,7 @@ Creates a new product item with nutrient validation.
     "carbsGrams": 0.0
   }
   ```
-  - `400 Bad Request`: Validation failure (empty name, negative calories/protein/fat/carbs).
+  - `400 Bad Request`: Validation failure (empty/too-long name, category exceeding 100 characters, negative calories/protein/fat/carbs).
   ```json
   {
     "code": "Calories",
