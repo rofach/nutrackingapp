@@ -59,6 +59,13 @@ export const routes: Routes = [
       import('./water-tracking/water-tracker/water-tracker').then((m) => m.WaterTracker),
   },
   {
+    path: 'profile',
+    canActivate: [authGuard],
+    title: 'NutriFlow — Профіль',
+    loadComponent: () =>
+      import('./profile/profile-page/profile-page').then((m) => m.ProfilePage),
+  },
+  {
     path: '**',
     redirectTo: 'products',
   },

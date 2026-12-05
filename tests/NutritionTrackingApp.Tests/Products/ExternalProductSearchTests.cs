@@ -1,8 +1,10 @@
 using Moq;
+using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Options;
 using NutritionTrackingApp.Application.Products;
 using NutritionTrackingApp.Application.Services;
+using NutritionTrackingApp.Application.Users;
 using NutritionTrackingApp.Domain.Common;
 using NutritionTrackingApp.Domain.Entities;
 using NutritionTrackingApp.Domain.Enums;
@@ -194,6 +196,121 @@ public class ExternalProductSearchTests
         Assert.True(result.IsSuccess);
         Assert.Equal(existing.Id, result.Value.Id);
         _repositoryMock.Verify(r => r.AddAsync(It.IsAny<Product>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SearchProductsAggregated_PersistsRestrictedForAndEvaluatesUserRestrictions()
+    {
+        var userId = Guid.NewGuid();
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.SetupGet(c => c.UserId).Returns(userId);
+        currentUser.SetupGet(c => c.IsAuthenticated).Returns(true);
+        currentUser.SetupGet(c => c.Role).Returns(UserRole.User);
+
+        var profileService = new Mock<IUserProfileService>();
+        profileService
+            .Setup(p => p.GetActiveRestrictionsAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([DietaryRestriction.NutAllergy, DietaryRestriction.Vegan]);
+
+        _repositoryMock
+            .Setup(r => r.GetAllAsync("snack", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Product>());
+
+        _repositoryMock
+            .Setup(r => r.GetByExternalIdAsync("openfoodfacts:482999", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Product?)null);
+
+        _externalAdapterMock
+            .Setup(a => a.SearchProductsAsync("snack", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success<IReadOnlyList<ExternalProductDto>>(
+            [
+                new ExternalProductDto(
+                    "openfoodfacts:482999",
+                    ProductSource.OpenFoodFacts,
+                    "Батончик енергетичний",
+                    "Snacks",
+                    420,
+                    12,
+                    18,
+                    50,
+                    RestrictedFor: [DietaryRestriction.NutAllergy, DietaryRestriction.Vegan])
+            ]));
+
+        var sut = new ProductService(
+            _repositoryMock.Object,
+            new CreateProductDtoValidator(),
+            new SearchProductsQueryDtoValidator(),
+            new ImportExternalProductDtoValidator(),
+            _externalAdapterMock.Object,
+            new ExternalFoodApiOptions { EnableLocalCaching = true },
+            currentUser.Object,
+            profileService.Object);
+
+        var result = await sut.SearchProductsAggregatedAsync(new SearchProductsQueryDto("snack"));
+
+        Assert.True(result.IsSuccess);
+        var product = Assert.Single(result.Value);
+        Assert.True(product.IsRestricted);
+        Assert.Equal([DietaryRestriction.Vegan, DietaryRestriction.NutAllergy], product.MatchedRestrictions);
+        _repositoryMock.Verify(
+            r => r.AddAsync(
+                It.Is<Product>(p =>
+                    p.ExternalId == "openfoodfacts:482999" &&
+                    p.RestrictedFor.Contains(DietaryRestriction.NutAllergy) &&
+                    p.RestrictedFor.Contains(DietaryRestriction.Vegan)),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ImportExternalProduct_PersistsRestrictedForAndEvaluatesUserRestrictions()
+    {
+        var userId = Guid.NewGuid();
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.SetupGet(c => c.UserId).Returns(userId);
+        currentUser.SetupGet(c => c.IsAuthenticated).Returns(true);
+        currentUser.SetupGet(c => c.Role).Returns(UserRole.User);
+
+        var profileService = new Mock<IUserProfileService>();
+        profileService
+            .Setup(p => p.GetActiveRestrictionsAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([DietaryRestriction.LactoseFree]);
+
+        _repositoryMock
+            .Setup(r => r.GetByExternalIdAsync("openfoodfacts:482123", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Product?)null);
+
+        var sut = new ProductService(
+            _repositoryMock.Object,
+            new CreateProductDtoValidator(),
+            new SearchProductsQueryDtoValidator(),
+            new ImportExternalProductDtoValidator(),
+            _externalAdapterMock.Object,
+            new ExternalFoodApiOptions { EnableLocalCaching = true },
+            currentUser.Object,
+            profileService.Object);
+
+        var dto = new ImportExternalProductDto(
+            "openfoodfacts:482123",
+            ProductSource.OpenFoodFacts,
+            "Десерт ніжний",
+            "Desserts",
+            250,
+            5,
+            10,
+            35,
+            RestrictedFor: [DietaryRestriction.LactoseFree]);
+
+        var result = await sut.ImportExternalProductAsync(dto);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.IsRestricted);
+        Assert.Equal([DietaryRestriction.LactoseFree], result.Value.MatchedRestrictions);
+        _repositoryMock.Verify(
+            r => r.AddAsync(
+                It.Is<Product>(p => p.RestrictedFor.Contains(DietaryRestriction.LactoseFree)),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     private ProductService CreateService(bool enableLocalCaching) => new(

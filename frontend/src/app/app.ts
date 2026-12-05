@@ -35,6 +35,10 @@ export class App {
   private readonly profileService = inject(ProfileService);
 
   protected readonly userDisplayName = computed(() => {
+    const profileName = this.profileService.profile()?.displayName?.trim();
+    if (profileName) {
+      return profileName;
+    }
     const user = this.authService.currentUser();
     if (!user) {
       return '';
@@ -55,6 +59,7 @@ export class App {
     { label: 'Щоденник харчування', shortLabel: 'Щоденник', icon: 'menu_book', route: '/diary' },
     { label: 'Калькулятор', shortLabel: 'Калькулятор', icon: 'calculate', route: '/calculator' },
     { label: 'Вода', shortLabel: 'Вода', icon: 'water_drop', route: '/water' },
+    { label: 'Профіль', shortLabel: 'Профіль', icon: 'person', route: '/profile' },
   ];
 
   protected onLogout(): void {

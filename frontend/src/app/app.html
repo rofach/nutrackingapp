@@ -68,13 +68,20 @@
         >
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">logout</mat-icon>
         </button>
-        <img
-          ngSrc="assets/user-avatar.png"
-          width="36"
-          height="36"
-          alt="Аватар користувача"
-          class="rounded-full object-cover border border-[var(--nf-border)]"
-        />
+        <a
+          routerLink="/profile"
+          aria-label="Відкрити профіль"
+          title="Профіль"
+          class="rounded-full focus-visible:outline-2 focus-visible:outline-[var(--nf-primary)]"
+        >
+          <img
+            ngSrc="assets/user-avatar.png"
+            width="36"
+            height="36"
+            alt="Аватар користувача"
+            class="rounded-full object-cover border border-[var(--nf-border)]"
+          />
+        </a>
       </div>
     </header>
 
@@ -119,8 +126,11 @@
       </div>
 
       <div class="mt-8 flex flex-col gap-3">
-        <div
-          class="flex items-center gap-3 px-3.5 py-3 rounded-[12px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)]"
+        <a
+          routerLink="/profile"
+          routerLinkActive="!border-[var(--nf-primary)] !bg-[#ecfdf5]"
+          aria-label="Відкрити профіль користувача"
+          class="no-underline flex items-center gap-3 px-3.5 py-3 rounded-[12px] border-[1.5px] border-[var(--nf-border)] bg-[var(--nf-surface)] transition-colors hover:border-[var(--nf-primary)] hover:bg-[#f0fdf4] focus-visible:outline-2 focus-visible:outline-[var(--nf-primary)] focus-visible:outline-offset-2"
         >
           <img
             ngSrc="assets/user-avatar.png"
@@ -137,7 +147,7 @@
               {{ userSubtitle() }}
             </p>
           </div>
-        </div>
+        </a>
 
         <button type="button" class="logout-btn" (click)="onLogout()">
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">logout</mat-icon>

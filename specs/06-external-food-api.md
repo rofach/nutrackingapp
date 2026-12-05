@@ -1,7 +1,7 @@
 # Feature: External Food API & Recipe Search by Ingredients (Spoonacular / OpenFoodFacts)
 
 ## 1. Overview & User Story
-- **Feature ID**: `NTA-67`, `NTA-98`
+- **Feature ID**: `NTA-67`, `NTA-98`, `NTA-100`
 - **Module**: Products & Recipes (External Integrations)
 - **Target Audience**: All authenticated users searching food items and recipes by available ingredients.
 - **User Story**:
@@ -55,7 +55,20 @@
      - Resolves display name in order: `product_name_uk` → non-Russian `product_name_en` → `product_name`.
    - **Local cache hygiene**: Startup seeding/cleanup removes unreferenced cached `OpenFoodFacts` products whose `ExternalId` starts with excluded barcode prefixes (`openfoodfacts:46`, `openfoodfacts:481`).
 
-7. **Recipe Search by Ingredients**:
+7. **OpenFoodFacts Allergen & Dietary Tag Mapping and Ukrainian Evaluator Fallback (`NTA-100`)**:
+   - `OpenFoodFactsQueryBuilder` includes `allergens,traces,labels,ingredients_analysis` in `fields` when querying Search-a-licious.
+   - `OpenFoodFactsDietaryMapper` maps structured OpenFoodFacts tags into `ExternalProductDto.RestrictedFor` (`DietaryRestriction[]`), persisted to `Product.RestrictedFor` on cache/import:
+     - `en:gluten` (in `allergens` or `traces`) → `GlutenFree` (unless `labels` contains `en:no-gluten` or `en:gluten-free`).
+     - `en:milk` (in `allergens` or `traces`) → `LactoseFree` (unless `labels` contains `en:no-lactose` or `en:lactose-free`).
+     - `en:nuts`, `en:peanuts` → `NutAllergy`.
+     - `en:eggs` → `EggAllergy`.
+     - `en:soybeans` → `SoyAllergy`.
+     - `en:fish`, `en:crustaceans`, `en:molluscs` → `SeafoodAllergy`.
+     - `en:non-vegan` / `en:non-vegetarian` in `ingredients_analysis` or primary animal `allergens` (`en:milk`, `en:eggs`, `en:fish`, `en:crustaceans`, `en:molluscs`) → `Vegan`.
+     - `en:non-vegetarian` in `ingredients_analysis` or primary fish/seafood `allergens` (`en:fish`, `en:crustaceans`, `en:molluscs`) → `Vegetarian`.
+   - `DietaryRestrictionEvaluator` supplements English keywords with Ukrainian stems across all 8 `DietaryRestriction` values as a fallback when `allergens` metadata is missing, while suppressing `LactoseFree`/`GlutenFree` keyword false positives on explicitly lactose-free (`безлактозн`, `без лактози`, `lactose-free`, `no-lactose`) or gluten-free (`безглютен`, `без глютену`, `gluten-free`, `no-gluten`) product names.
+
+8. **Recipe Search by Ingredients**:
    - Accepts a comma-separated list of ingredients (`ingredients`, required, non-empty) and optional `limit` (`1..20`, default `10`).
    - Uses Spoonacular (`/recipes/findByIngredients`). In `OpenFoodFactsOnly` mode, returns `200 OK` with an empty array `[]`.
 
@@ -195,3 +208,8 @@ Searches recipes matching the provided ingredients.
 - **Given** OpenFoodFacts Search-a-licious returns a mix of Ukrainian (`482*`), European (`590*`/`400*`), Russian (`460*` even if mislabeled `en:japan` + `lang=en`), Belarusian (`481*`), and Russian-language (`lang=ru` or `[ыъэё]`) products
 - **When** calling `OpenFoodFactsAdapter.SearchProductsAsync`
 - **Then** all Russian, Belarusian, and Russian-language items are excluded, authentic Ukrainian products with multilingual tags (`en:ukrainian` + `en:russian`) are retained, and results are ordered Ukraine first, then Europe, then other allowed countries.
+
+### Scenario 7: OpenFoodFacts allergen mapping & Ukrainian evaluator fallback (`NTA-100`)
+- **Given** OpenFoodFacts returns a product with `allergens: ["en:milk"]` and `ingredients_analysis: ["en:non-vegan"]`, or an untagged Ukrainian product `"Молоко 2,5%"`
+- **When** searching or importing the product for a user with `LactoseFree` or `Vegan` restrictions
+- **Then** `RestrictedFor` is populated and persisted, `isRestricted` / `matchedRestrictions` reflect the user's restrictions, and `"Молоко безлактозне"` or `labels: ["en:no-lactose"]` does not trigger a false `LactoseFree` warning.

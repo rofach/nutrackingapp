@@ -21,7 +21,7 @@
 - **Automatic Bearer Header (`authInterceptor`)**:
   - Attaches `Authorization: Bearer <accessToken>` to outgoing API requests when a valid token is present (excluding anonymous auth endpoints `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/google`).
 - **Route Protection (`authGuard` & `guestGuard`)**:
-  - `authGuard` protects all private routes (`/products`, `/diary`, `/calculator`, `/water`). Unauthenticated users are redirected to `/auth/login?returnUrl=<requestedUrl>`.
+  - `authGuard` protects all private routes (`/products`, `/diary`, `/calculator`, `/water`, `/profile`). Unauthenticated users are redirected to `/auth/login?returnUrl=<requestedUrl>`.
   - `guestGuard` protects `/auth/login` and `/auth/register`. Already authenticated users are redirected to `/products`.
 
 ### 2.2 Centralized Error Handling & Loading State
@@ -44,7 +44,8 @@
   - **Каталог** (`/products`) — active implemented feature (`ProductsCatalog`).
   - **Щоденник** (`/diary`) — routed section placeholder ready for `NTA-84`.
   - **Калькулятор** (`/calculator`) — routed section placeholder ready for `NTA-80`.
-  - **Вода** (`/water`) — routed section placeholder ready for `NTA-83`.
+  - **Вода** (`/water`) — routed section (`WaterTracker`).
+  - **Профіль** (`/profile`) — routed section (`ProfilePage`, `NTA-99`).
 - Displays the signed-in user's `displayName` (or `email`) and a **Вийти** (Logout) button.
 - Public auth routes (`/auth/login`, `/auth/register`) render without the authenticated sidebar/bottom-nav shell.
 
