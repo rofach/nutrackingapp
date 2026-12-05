@@ -22,6 +22,62 @@ public class FoodDiaryControllerTests
     }
 
     [Fact]
+    public async Task GetEntries_WithSpecificDate_Returns200OkWithEntries()
+    {
+        IReadOnlyList<FoodDiaryEntryResponseDto> expected =
+        [
+            new FoodDiaryEntryResponseDto(
+                Guid.NewGuid(), Guid.NewGuid(), "Chicken Breast", TestDate, MealType.Lunch, 200, 330.0, 62.0, 7.2, 0.0)
+        ];
+        _serviceMock
+            .Setup(s => s.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto(TestDate, null, null), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(expected));
+
+        var actionResult = await _sut.GetEntries(date: TestDate, from: null, to: null, CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status200OK, okResult.StatusCode);
+        Assert.Equal(expected, okResult.Value);
+    }
+
+    [Fact]
+    public async Task GetEntries_WithDateRange_Returns200OkWithEntries()
+    {
+        var from = new DateOnly(2026, 11, 20);
+        var to = new DateOnly(2026, 11, 25);
+        IReadOnlyList<FoodDiaryEntryResponseDto> expected =
+        [
+            new FoodDiaryEntryResponseDto(
+                Guid.NewGuid(), Guid.NewGuid(), "Oatmeal", from, MealType.Breakfast, 100, 380.0, 13.0, 6.5, 67.0)
+        ];
+        _serviceMock
+            .Setup(s => s.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto(null, from, to), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(expected));
+
+        var actionResult = await _sut.GetEntries(date: null, from: from, to: to, CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status200OK, okResult.StatusCode);
+        Assert.Equal(expected, okResult.Value);
+    }
+
+    [Fact]
+    public async Task GetEntries_WhenFromGreaterThanTo_Returns400BadRequest()
+    {
+        var from = new DateOnly(2026, 11, 25);
+        var to = new DateOnly(2026, 11, 20);
+        _serviceMock
+            .Setup(s => s.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto(null, from, to), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<IReadOnlyList<FoodDiaryEntryResponseDto>>(
+                Error.Validation("From", "From date must be less than or equal to To date.")));
+
+        var actionResult = await _sut.GetEntries(date: null, from: from, to: to, CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateEntry_WithValidData_Returns201CreatedWithEntry()
     {
         var request = new CreateFoodDiaryEntryDto(Guid.NewGuid(), TestDate, MealType.Lunch, 200);

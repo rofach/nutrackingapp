@@ -23,6 +23,12 @@ public record DuplicateMealDto(
     MealType? TargetMealType = null
 );
 
+public record GetFoodDiaryEntriesQueryDto(
+    DateOnly? Date = null,
+    DateOnly? From = null,
+    DateOnly? To = null
+);
+
 public record FoodDiaryEntryResponseDto(
     Guid Id,
     Guid ProductId,
