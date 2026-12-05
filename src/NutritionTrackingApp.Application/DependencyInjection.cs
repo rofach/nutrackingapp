@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using NutritionTrackingApp.Application.Analytics;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.Services;
 using NutritionTrackingApp.Application.Services.FoodDiary;
@@ -22,6 +23,9 @@ public static class DependencyInjection
         services.AddScoped<ICalorieLimitMonitor, CalorieLimitMonitor>();
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<IWaterTrackingService, WaterTrackingService>();
+        services.AddScoped<IWeightTrackingService, WeightTrackingService>();
+        services.AddScoped<IMetabolicSafetyEvaluator, MetabolicSafetyEvaluator>();
+        services.AddScoped<IAnalyticsService, AnalyticsService>();
 
         // Automatically register all FluentValidation validators from this assembly
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);

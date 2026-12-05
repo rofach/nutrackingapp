@@ -4,8 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.Options;
 using NutritionTrackingApp.Application.Products;
+using NutritionTrackingApp.Domain.Analytics;
 using NutritionTrackingApp.Domain.Interfaces;
 using NutritionTrackingApp.Domain.WaterTracking;
+using NutritionTrackingApp.Infrastructure.Analytics;
 using NutritionTrackingApp.Infrastructure.Auth;
 using NutritionTrackingApp.Infrastructure.Data;
 using NutritionTrackingApp.Infrastructure.ExternalApis;
@@ -48,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IFoodDiaryRepository, FoodDiaryRepository>();
         services.AddScoped<IWaterIntakeRepository, WaterIntakeRepository>();
+        services.AddScoped<IWeightRepository, WeightRepository>();
         services.AddScoped<ICalorieAlertNotifier, LoggingCalorieAlertNotifier>();
 
         var externalOptions = new ExternalFoodApiOptions();

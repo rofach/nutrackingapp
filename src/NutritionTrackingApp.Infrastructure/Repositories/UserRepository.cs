@@ -69,6 +69,12 @@ public class UserRepository : IUserRepository
         if (waterEntries.Count > 0)
             _context.WaterIntakeEntries.RemoveRange(waterEntries);
 
+        var weightEntries = await _context.WeightEntries
+            .Where(e => e.UserId == userId)
+            .ToListAsync(cancellationToken);
+        if (weightEntries.Count > 0)
+            _context.WeightEntries.RemoveRange(weightEntries);
+
         var customProducts = await _context.Products
             .Where(p => p.CreatedByUserId == userId)
             .ToListAsync(cancellationToken);
