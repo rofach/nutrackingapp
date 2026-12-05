@@ -117,6 +117,124 @@ public class UserProfileServiceTests
         Assert.Equal(2000, result.Value.DailyCalorieTarget);
     }
 
+    [Theory]
+    [InlineData(AnthropometryConstants.MinHeightCm, AnthropometryConstants.MinWeightKg)]
+    [InlineData(AnthropometryConstants.MinHeightCm, AnthropometryConstants.MaxWeightKg)]
+    [InlineData(AnthropometryConstants.MaxHeightCm, AnthropometryConstants.MinWeightKg)]
+    [InlineData(AnthropometryConstants.MaxHeightCm, AnthropometryConstants.MaxWeightKg)]
+    public async Task UpdateCurrentProfileAsync_AndCalculateGoalsAsync_AcceptAlignedHeightAndWeightBoundaries(
+        double heightCm,
+        double weightKg)
+    {
+        await using var context = CreateDbContext();
+        var user = new User
+        {
+            Email = "bounds@example.com",
+            NormalizedEmail = "BOUNDS@EXAMPLE.COM",
+            Profile = new UserProfile()
+        };
+        user.Profile.UserId = user.Id;
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.SetupGet(c => c.IsAuthenticated).Returns(true);
+        currentUser.SetupGet(c => c.UserId).Returns(user.Id);
+
+        var goalService = new NutritionGoalService(new CalculateNutritionGoalDtoValidator());
+        var profileService = new UserProfileService(
+            new UserRepository(context),
+            currentUser.Object,
+            goalService,
+            CreateCache(),
+            new UpdateUserProfileDtoValidator(),
+            new UpdateDietaryRestrictionsDtoValidator());
+
+        var calcResult = await goalService.CalculateGoalsAsync(new CalculateNutritionGoalDto(
+            Gender.Male,
+            30,
+            weightKg,
+            heightCm,
+            ActivityLevel.ModeratelyActive,
+            NutritionGoal.Maintenance));
+
+        var profileResult = await profileService.UpdateCurrentProfileAsync(new UpdateUserProfileDto(
+            "Boundary User",
+            30,
+            Gender.Male,
+            heightCm,
+            weightKg,
+            ActivityLevel.ModeratelyActive,
+            NutritionGoal.Maintenance,
+            Array.Empty<DietaryRestriction>()));
+
+        Assert.True(calcResult.IsSuccess);
+        Assert.True(profileResult.IsSuccess);
+        Assert.False(profileResult.Value.IsDefaultCalorieTarget);
+        Assert.Equal(calcResult.Value.TargetCalories, profileResult.Value.DailyCalorieTarget);
+        Assert.Equal(calcResult.Value.ProteinGrams, profileResult.Value.ProteinGrams);
+        Assert.Equal(calcResult.Value.FatGrams, profileResult.Value.FatGrams);
+        Assert.Equal(calcResult.Value.CarbsGrams, profileResult.Value.CarbsGrams);
+    }
+
+    [Theory]
+    [InlineData(49.9, 70.0)]
+    [InlineData(260.1, 70.0)]
+    [InlineData(270.0, 70.0)]
+    [InlineData(175.0, 19.9)]
+    [InlineData(175.0, 400.1)]
+    public async Task UpdateCurrentProfileAsync_AndCalculateGoalsAsync_RejectOutOfRangeHeightAndWeightConsistently(
+        double heightCm,
+        double weightKg)
+    {
+        await using var context = CreateDbContext();
+        var user = new User
+        {
+            Email = "outofrange@example.com",
+            NormalizedEmail = "OUTOFRANGE@EXAMPLE.COM",
+            Profile = new UserProfile()
+        };
+        user.Profile.UserId = user.Id;
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.SetupGet(c => c.IsAuthenticated).Returns(true);
+        currentUser.SetupGet(c => c.UserId).Returns(user.Id);
+
+        var goalService = new NutritionGoalService(new CalculateNutritionGoalDtoValidator());
+        var profileService = new UserProfileService(
+            new UserRepository(context),
+            currentUser.Object,
+            goalService,
+            CreateCache(),
+            new UpdateUserProfileDtoValidator(),
+            new UpdateDietaryRestrictionsDtoValidator());
+
+        var calcResult = await goalService.CalculateGoalsAsync(new CalculateNutritionGoalDto(
+            Gender.Male,
+            30,
+            weightKg,
+            heightCm,
+            ActivityLevel.ModeratelyActive,
+            NutritionGoal.Maintenance));
+
+        var profileResult = await profileService.UpdateCurrentProfileAsync(new UpdateUserProfileDto(
+            "Out Of Range User",
+            30,
+            Gender.Male,
+            heightCm,
+            weightKg,
+            ActivityLevel.ModeratelyActive,
+            NutritionGoal.Maintenance,
+            Array.Empty<DietaryRestriction>()));
+
+        Assert.True(calcResult.IsFailure);
+        Assert.Equal(ErrorType.Validation, calcResult.Error.Type);
+        Assert.True(profileResult.IsFailure);
+        Assert.Equal(ErrorType.Validation, profileResult.Error.Type);
+    }
+
     [Fact]
     public async Task ProductService_WithUserDietaryRestrictions_MarksAndFiltersRestrictedProducts()
     {

@@ -73,14 +73,16 @@ public class CalculateNutritionGoalDtoValidatorTests
         Assert.True(result.IsValid);
     }
 
-    [Fact]
-    public void Validate_BoundaryWeightUpperBound_ReturnsValidResult()
+    [Theory]
+    [InlineData(20.0)]
+    [InlineData(400.0)]
+    public void Validate_BoundaryWeight_ReturnsValidResult(double validWeight)
     {
         // Arrange
         var dto = new CalculateNutritionGoalDto(
             Gender: Gender.Male,
             Age: 30,
-            WeightKg: 400.0,
+            WeightKg: validWeight,
             HeightCm: 180.0,
             ActivityLevel: ActivityLevel.Sedentary,
             Goal: NutritionGoal.Maintenance
@@ -121,6 +123,8 @@ public class CalculateNutritionGoalDtoValidatorTests
     }
 
     [Theory]
+    [InlineData(19.9)]
+    [InlineData(10.0)]
     [InlineData(0.0)]
     [InlineData(-1.0)]
     [InlineData(-50.0)]
@@ -141,7 +145,7 @@ public class CalculateNutritionGoalDtoValidatorTests
 
         // Assert
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.ErrorCode == "InvalidWeight" && e.ErrorMessage == "Weight must be greater than 0.");
+        Assert.Contains(result.Errors, e => e.ErrorCode == "InvalidWeight" && e.ErrorMessage == "Weight must be at least 20 kg.");
     }
 
     [Theory]

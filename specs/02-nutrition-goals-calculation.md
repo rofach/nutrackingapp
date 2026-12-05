@@ -70,12 +70,14 @@ All validations are implemented via **FluentValidation** (`AbstractValidator<Cal
 |----------------|-----------------------------------------|------------------------|------------------------------------------------------|
 | `Gender`       | Must be a defined `Gender` enum value   | `InvalidGender`        | `"Gender must be either 'Male' or 'Female'."`        |
 | `Age`          | Must be between 10 and 120 (inclusive)  | `InvalidAge`           | `"Age must be between 10 and 120."`                  |
-| `WeightKg`     | Must be > 0 and <= 400                  | `InvalidWeight`        | `"Weight must be greater than 0."` / `"Weight must be at most 400 kg."` |
+| `WeightKg`     | Must be >= 20 and <= 400                | `InvalidWeight`        | `"Weight must be at least 20 kg."` / `"Weight must be at most 400 kg."` |
 | `HeightCm`     | Must be >= 50 and <= 260                | `InvalidHeight`        | `"Height must be at least 50 cm."` / `"Height must be at most 260 cm."` |
 | `ActivityLevel`| Must be a defined `ActivityLevel` enum  | `InvalidActivityLevel` | `"Activity level is not valid."`                     |
 | `Goal`         | Must be a defined `NutritionGoal` enum  | `InvalidGoal`          | `"Goal is not valid."`                               |
 
 On validation failure the service returns `Result.Failure(Error.Validation(errorCode, errorMessage))`, which the controller maps to **400 Bad Request** via `result.ToActionResult()`.
+
+> **Shared Anthropometry Bounds (NTA-90)**: `Age` (`10..120`), `WeightKg` (`20..400`), and `HeightCm` (`50..260`) bounds are defined once in `AnthropometryConstants` (`NutritionTrackingApp.Domain.Common`) and shared with `UpdateUserProfileDtoValidator` (`specs/08-auth-and-user-profile.md`) so every valid calculation can be saved to the user profile and vice versa.
 
 ---
 
@@ -223,6 +225,7 @@ public record NutritionGoalResultDto(
 |--------------------|---------------------|-------------|
 | `Age = 5`          | `InvalidAge`        | 400 |
 | `Age = 130`        | `InvalidAge`        | 400 |
+| `WeightKg = 19.9`  | `InvalidWeight`     | 400 |
 | `WeightKg = 0`     | `InvalidWeight`     | 400 |
 | `WeightKg = -5`    | `InvalidWeight`     | 400 |
 | `WeightKg = 400.1` | `InvalidWeight`     | 400 |
@@ -270,3 +273,4 @@ public record NutritionGoalResultDto(
 - **AC-8**: All enum fields in request/response are serialized as JSON strings.
 - **AC-9** (NTA-76): For high body weight in `WeightLoss` mode (TC-06), `carbsGrams` is clamped to `0` (`>= 0`) and never negative.
 - **AC-10** (NTA-76): Request with `weightKg > 400` returns `400 Bad Request` with `code = "InvalidWeight"`, and `heightCm > 260` returns `400 Bad Request` with `code = "InvalidHeight"`.
+- **AC-11** (NTA-90): `weightKg` (`20..400`) and `heightCm` (`50..260`) bounds match `PUT /api/v1/profile` (`UpdateUserProfileDtoValidator`); requests with `weightKg < 20` return `400 Bad Request` with `code = "InvalidWeight"`.
