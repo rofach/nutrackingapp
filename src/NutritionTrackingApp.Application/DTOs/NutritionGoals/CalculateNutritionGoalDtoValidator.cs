@@ -1,4 +1,5 @@
 using FluentValidation;
+using NutritionTrackingApp.Domain.Common;
 
 namespace NutritionTrackingApp.Application.DTOs.NutritionGoals;
 
@@ -12,25 +13,25 @@ public class CalculateNutritionGoalDtoValidator : AbstractValidator<CalculateNut
             .WithMessage("Gender must be either 'Male' or 'Female'.");
 
         RuleFor(x => x.Age)
-            .InclusiveBetween(10, 120)
+            .InclusiveBetween(AnthropometryConstants.MinAge, AnthropometryConstants.MaxAge)
             .WithErrorCode("InvalidAge")
-            .WithMessage("Age must be between 10 and 120.");
+            .WithMessage($"Age must be between {AnthropometryConstants.MinAge} and {AnthropometryConstants.MaxAge}.");
 
         RuleFor(x => x.WeightKg)
-            .GreaterThan(0)
+            .GreaterThanOrEqualTo(AnthropometryConstants.MinWeightKg)
             .WithErrorCode("InvalidWeight")
-            .WithMessage("Weight must be greater than 0.")
-            .LessThanOrEqualTo(400)
+            .WithMessage($"Weight must be at least {AnthropometryConstants.MinWeightKg} kg.")
+            .LessThanOrEqualTo(AnthropometryConstants.MaxWeightKg)
             .WithErrorCode("InvalidWeight")
-            .WithMessage("Weight must be at most 400 kg.");
+            .WithMessage($"Weight must be at most {AnthropometryConstants.MaxWeightKg} kg.");
 
         RuleFor(x => x.HeightCm)
-            .GreaterThanOrEqualTo(50)
+            .GreaterThanOrEqualTo(AnthropometryConstants.MinHeightCm)
             .WithErrorCode("InvalidHeight")
-            .WithMessage("Height must be at least 50 cm.")
-            .LessThanOrEqualTo(260)
+            .WithMessage($"Height must be at least {AnthropometryConstants.MinHeightCm} cm.")
+            .LessThanOrEqualTo(AnthropometryConstants.MaxHeightCm)
             .WithErrorCode("InvalidHeight")
-            .WithMessage("Height must be at most 260 cm.");
+            .WithMessage($"Height must be at most {AnthropometryConstants.MaxHeightCm} cm.");
 
         RuleFor(x => x.ActivityLevel)
             .IsInEnum()
