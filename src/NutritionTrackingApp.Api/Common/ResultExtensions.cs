@@ -43,6 +43,26 @@ public static class ResultExtensions
         return MapError(result.Error);
     }
 
+    public static ActionResult<TOut> ToCreatedOrOkAtActionResult<TIn, TOut>(
+        this Result<TIn> result,
+        Func<TIn, bool> isCreated,
+        Func<TIn, TOut> selector,
+        string actionName,
+        Func<TOut, object> routeValuesFactory)
+    {
+        if (result.IsFailure)
+            return MapError(result.Error);
+
+        var value = selector(result.Value);
+        if (isCreated(result.Value))
+        {
+            var routeValues = routeValuesFactory(value);
+            return new CreatedAtActionResult(actionName, null, routeValues, value);
+        }
+
+        return new OkObjectResult(value);
+    }
+
     private static ObjectResult MapError(Error error)
     {
         var errorResponse = new

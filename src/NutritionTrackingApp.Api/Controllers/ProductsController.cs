@@ -83,6 +83,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost("import")]
+    [ProducesResponseType(typeof(ProductDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ProductDto>> ImportExternalProduct(
@@ -90,6 +91,10 @@ public class ProductsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _productService.ImportExternalProductAsync(dto, cancellationToken);
-        return result.ToActionResult();
+        return result.ToCreatedOrOkAtActionResult(
+            r => r.Created,
+            r => r.Product,
+            nameof(GetProductById),
+            p => new { id = p.Id });
     }
 }

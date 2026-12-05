@@ -149,19 +149,37 @@ public class ProductsControllerTests
     }
 
     [Fact]
-    public async Task ImportExternalProduct_WithValidDto_Returns200Ok()
+    public async Task ImportExternalProduct_WhenNewProductImported_Returns201CreatedAtGetProductById()
     {
         var request = new ImportExternalProductDto("off:123", ProductSource.OpenFoodFacts, "Apple", "Fruit", 52, 0.3, 0.2, 14);
         var imported = CreateProductDto("Apple", 52);
         _serviceMock
             .Setup(s => s.ImportExternalProductAsync(request, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(imported));
+            .ReturnsAsync(Result.Success(new ImportProductResult(imported, Created: true)));
+
+        var actionResult = await _sut.ImportExternalProduct(request, CancellationToken.None);
+
+        var createdResult = Assert.IsType<CreatedAtActionResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status201Created, createdResult.StatusCode);
+        Assert.Equal(nameof(ProductsController.GetProductById), createdResult.ActionName);
+        Assert.Equal(imported.Id, createdResult.RouteValues?["id"]);
+        Assert.Equal(imported, createdResult.Value);
+    }
+
+    [Fact]
+    public async Task ImportExternalProduct_WhenProductAlreadyExists_Returns200Ok()
+    {
+        var request = new ImportExternalProductDto("off:123", ProductSource.OpenFoodFacts, "Apple", "Fruit", 52, 0.3, 0.2, 14);
+        var existing = CreateProductDto("Apple", 52);
+        _serviceMock
+            .Setup(s => s.ImportExternalProductAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new ImportProductResult(existing, Created: false)));
 
         var actionResult = await _sut.ImportExternalProduct(request, CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status200OK, okResult.StatusCode);
-        Assert.Equal(imported, okResult.Value);
+        Assert.Equal(existing, okResult.Value);
     }
 
     [Fact]
@@ -170,7 +188,7 @@ public class ProductsControllerTests
         var request = new ImportExternalProductDto("", ProductSource.OpenFoodFacts, "", null, -1, 0, 0, 0);
         _serviceMock
             .Setup(s => s.ImportExternalProductAsync(request, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductDto>(Error.Validation("ExternalId", "External ID is required.")));
+            .ReturnsAsync(Result.Failure<ImportProductResult>(Error.Validation("ExternalId", "External ID is required.")));
 
         var actionResult = await _sut.ImportExternalProduct(request, CancellationToken.None);
 
