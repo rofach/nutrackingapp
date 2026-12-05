@@ -4,9 +4,10 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 import { extractApiError } from '../../core/interceptors/error.interceptor';
 import { AuthService } from '../../core/services/auth.service';
+import { OnboardingService } from '../../core/services/onboarding.service';
 import { GoogleSignInButton } from '../google-signin-button/google-signin-button';
 
 @Component({
@@ -25,6 +26,7 @@ import { GoogleSignInButton } from '../google-signin-button/google-signin-button
 export class Login {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly onboardingService = inject(OnboardingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -67,11 +69,20 @@ export class Login {
     this.errorMessage.set(null);
     this.isSubmitting.set(true);
 
+    const fallbackTarget = this.getPostAuthTarget();
+
     this.authService
       .googleLogin(idToken)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .pipe(
+        switchMap((response) =>
+          this.onboardingService.resolvePostGoogleAuthRoute(response.user.id, fallbackTarget),
+        ),
+        finalize(() => this.isSubmitting.set(false)),
+      )
       .subscribe({
-        next: () => this.navigateAfterAuth(),
+        next: (targetRoute) => {
+          void this.router.navigateByUrl(targetRoute);
+        },
         error: (err: unknown) => {
           const apiError = extractApiError(err);
           this.errorMessage.set(apiError.message);
@@ -80,11 +91,13 @@ export class Login {
   }
 
   private navigateAfterAuth(): void {
+    void this.router.navigateByUrl(this.getPostAuthTarget());
+  }
+
+  private getPostAuthTarget(): string {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    const safeTarget =
-      returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('/auth/')
-        ? returnUrl
-        : '/products';
-    void this.router.navigateByUrl(safeTarget);
+    return returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('/auth/')
+      ? returnUrl
+      : '/products';
   }
 }

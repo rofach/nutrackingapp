@@ -29,6 +29,13 @@ export const routes: Routes = [
     redirectTo: 'products',
   },
   {
+    path: 'onboarding',
+    canActivate: [authGuard],
+    title: 'NutriFlow — Налаштування профілю',
+    loadComponent: () =>
+      import('./onboarding/onboarding-wizard/onboarding-wizard').then((m) => m.OnboardingWizard),
+  },
+  {
     path: 'products',
     canActivate: [authGuard],
     title: 'NutriFlow — Каталог продуктів',

@@ -11,9 +11,10 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 import { extractApiError } from '../../core/interceptors/error.interceptor';
 import { AuthService } from '../../core/services/auth.service';
+import { OnboardingService } from '../../core/services/onboarding.service';
 import { GoogleSignInButton } from '../google-signin-button/google-signin-button';
 
 const passwordComplexityValidator: ValidatorFn = (
@@ -65,6 +66,7 @@ const passwordsMatchValidator: ValidatorFn = (
 export class Register {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly onboardingService = inject(OnboardingService);
   private readonly router = inject(Router);
 
   protected readonly isSubmitting = signal(false);
@@ -129,8 +131,9 @@ export class Register {
       })
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
-        next: () => {
-          void this.router.navigate(['/products']);
+        next: (response) => {
+          this.onboardingService.clearForUser(response.user.id);
+          void this.router.navigate(['/onboarding']);
         },
         error: (err: unknown) => {
           const apiError = extractApiError(err);
@@ -145,10 +148,15 @@ export class Register {
 
     this.authService
       .googleLogin(idToken)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .pipe(
+        switchMap((response) =>
+          this.onboardingService.resolvePostGoogleAuthRoute(response.user.id, '/products'),
+        ),
+        finalize(() => this.isSubmitting.set(false)),
+      )
       .subscribe({
-        next: () => {
-          void this.router.navigate(['/products']);
+        next: (targetRoute) => {
+          void this.router.navigateByUrl(targetRoute);
         },
         error: (err: unknown) => {
           const apiError = extractApiError(err);
