@@ -81,6 +81,39 @@ public class ProductServiceTests
         AssertValidationFailure(result, "Name", "Product name cannot exceed 200 characters.");
     }
 
+    [Fact]
+    public async Task CreateProduct_WithNullCategory_Succeeds()
+    {
+        var dto = new CreateProductDto("Banana", null, 89, 1.1, 0.3, 22.8);
+
+        var result = await _sut.CreateProductAsync(dto);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.Category);
+    }
+
+    [Fact]
+    public async Task CreateProduct_WithCategoryOf100Chars_Succeeds()
+    {
+        var category = new string('c', 100);
+        var dto = new CreateProductDto("Banana", category, 89, 1.1, 0.3, 22.8);
+
+        var result = await _sut.CreateProductAsync(dto);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(100, result.Value.Category?.Length);
+    }
+
+    [Fact]
+    public async Task CreateProduct_WithCategoryExceeding100Chars_ReturnsValidationFailure()
+    {
+        var dto = new CreateProductDto("Banana", new string('c', 101), 89, 1.1, 0.3, 22.8);
+
+        var result = await _sut.CreateProductAsync(dto);
+
+        AssertValidationFailure(result, "Category", "Category cannot exceed 100 characters.");
+    }
+
     [Theory]
     [InlineData(-10, 1, 1, 1, "Calories", "Calories cannot be negative.")]
     [InlineData(100, -1, 1, 1, "ProteinGrams", "Protein cannot be negative.")]
