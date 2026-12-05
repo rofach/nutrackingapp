@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NutritionTrackingApp.Domain.Analytics;
 using NutritionTrackingApp.Domain.Entities;
 using NutritionTrackingApp.Domain.WaterTracking;
 
@@ -14,6 +15,7 @@ public class NutritionDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<FoodDiaryEntry> FoodDiaryEntries => Set<FoodDiaryEntry>();
     public DbSet<WaterIntakeEntry> WaterIntakeEntries => Set<WaterIntakeEntry>();
+    public DbSet<WeightEntry> WeightEntries => Set<WeightEntry>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
