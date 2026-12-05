@@ -18,6 +18,22 @@ public class FoodDiaryController : ControllerBase
         _foodDiaryService = foodDiaryService;
     }
 
+    [HttpGet("entries")]
+    [ProducesResponseType(typeof(IReadOnlyList<FoodDiaryEntryResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<FoodDiaryEntryResponseDto>>> GetEntries(
+        [FromQuery] DateOnly? date = null,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _foodDiaryService.GetEntriesAsync(
+            new GetFoodDiaryEntriesQueryDto(date, from, to),
+            cancellationToken);
+        return result.ToActionResult();
+    }
+
     [HttpPost("entries")]
     [ProducesResponseType(typeof(FoodDiaryEntryResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

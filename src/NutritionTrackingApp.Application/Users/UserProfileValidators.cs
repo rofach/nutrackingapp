@@ -1,4 +1,5 @@
 using FluentValidation;
+using NutritionTrackingApp.Domain.Common;
 
 namespace NutritionTrackingApp.Application.Users;
 
@@ -11,7 +12,8 @@ public class UpdateUserProfileDtoValidator : AbstractValidator<UpdateUserProfile
             .When(x => x.DisplayName is not null);
 
         RuleFor(x => x.Age)
-            .InclusiveBetween(10, 120).WithMessage("Age must be between 10 and 120.")
+            .InclusiveBetween(AnthropometryConstants.MinAge, AnthropometryConstants.MaxAge)
+            .WithMessage($"Age must be between {AnthropometryConstants.MinAge} and {AnthropometryConstants.MaxAge}.")
             .When(x => x.Age.HasValue);
 
         RuleFor(x => x.Gender)
@@ -19,11 +21,13 @@ public class UpdateUserProfileDtoValidator : AbstractValidator<UpdateUserProfile
             .When(x => x.Gender.HasValue);
 
         RuleFor(x => x.HeightCm)
-            .InclusiveBetween(50, 270).WithMessage("Height must be between 50 and 270 cm.")
+            .InclusiveBetween(AnthropometryConstants.MinHeightCm, AnthropometryConstants.MaxHeightCm)
+            .WithMessage($"Height must be between {AnthropometryConstants.MinHeightCm} and {AnthropometryConstants.MaxHeightCm} cm.")
             .When(x => x.HeightCm.HasValue);
 
         RuleFor(x => x.WeightKg)
-            .InclusiveBetween(20, 400).WithMessage("Weight must be between 20 and 400 kg.")
+            .InclusiveBetween(AnthropometryConstants.MinWeightKg, AnthropometryConstants.MaxWeightKg)
+            .WithMessage($"Weight must be between {AnthropometryConstants.MinWeightKg} and {AnthropometryConstants.MaxWeightKg} kg.")
             .When(x => x.WeightKg.HasValue);
 
         RuleFor(x => x.ActivityLevel)

@@ -132,9 +132,11 @@ public class RepositoryIntegrationTests : IDisposable
     [Fact]
     public async Task GetByDateRangeAsync_FiltersEntriesByPeriodAndSortsByDateThenMealType()
     {
+        var userId = Guid.NewGuid();
         var productId = Guid.NewGuid();
         await _foodDiaryRepository.AddAsync(new FoodDiaryEntry
         {
+            UserId = userId,
             ProductId = productId,
             ProductName = "Гречка",
             Date = new DateOnly(2026, 11, 22),
@@ -144,6 +146,7 @@ public class RepositoryIntegrationTests : IDisposable
         });
         await _foodDiaryRepository.AddAsync(new FoodDiaryEntry
         {
+            UserId = userId,
             ProductId = productId,
             ProductName = "Омлет",
             Date = new DateOnly(2026, 11, 21),
@@ -153,6 +156,7 @@ public class RepositoryIntegrationTests : IDisposable
         });
         await _foodDiaryRepository.AddAsync(new FoodDiaryEntry
         {
+            UserId = userId,
             ProductId = productId,
             ProductName = "Куряче філе",
             Date = new DateOnly(2026, 11, 22),
@@ -162,6 +166,7 @@ public class RepositoryIntegrationTests : IDisposable
         });
         await _foodDiaryRepository.AddAsync(new FoodDiaryEntry
         {
+            UserId = userId,
             ProductId = productId,
             ProductName = "Сир",
             Date = new DateOnly(2026, 11, 25),
@@ -172,12 +177,54 @@ public class RepositoryIntegrationTests : IDisposable
 
         var entries = await _foodDiaryRepository.GetByDateRangeAsync(
             new DateOnly(2026, 11, 21),
-            new DateOnly(2026, 11, 23));
+            new DateOnly(2026, 11, 23),
+            userId);
 
         Assert.Equal(3, entries.Count);
         Assert.Equal("Омлет", entries[0].ProductName);
         Assert.Equal("Куряче філе", entries[1].ProductName);
         Assert.Equal("Гречка", entries[2].ProductName);
+    }
+
+    [Fact]
+    public async Task GetByDateRangeAsync_StrictlyIsolatesEntriesByUserIdOnSameDate()
+    {
+        var userAId = Guid.NewGuid();
+        var userBId = Guid.NewGuid();
+        var date = new DateOnly(2026, 11, 21);
+        var productId = Guid.NewGuid();
+
+        await _foodDiaryRepository.AddAsync(new FoodDiaryEntry
+        {
+            UserId = userAId,
+            ProductId = productId,
+            ProductName = "Вівсянка користувача A",
+            Date = date,
+            MealType = MealType.Breakfast,
+            WeightGrams = 100,
+            Calories = 350
+        });
+        await _foodDiaryRepository.AddAsync(new FoodDiaryEntry
+        {
+            UserId = userBId,
+            ProductId = productId,
+            ProductName = "Піца користувача B",
+            Date = date,
+            MealType = MealType.Breakfast,
+            WeightGrams = 250,
+            Calories = 650
+        });
+
+        var userAEntries = await _foodDiaryRepository.GetByDateRangeAsync(date, date, userAId);
+        var userBEntries = await _foodDiaryRepository.GetByDateRangeAsync(date, date, userBId);
+
+        var entryA = Assert.Single(userAEntries);
+        Assert.Equal(userAId, entryA.UserId);
+        Assert.Equal("Вівсянка користувача A", entryA.ProductName);
+
+        var entryB = Assert.Single(userBEntries);
+        Assert.Equal(userBId, entryB.UserId);
+        Assert.Equal("Піца користувача B", entryB.ProductName);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 # Feature: External Food API & Recipe Search by Ingredients (Spoonacular / OpenFoodFacts)
 
 ## 1. Overview & User Story
-- **Feature ID**: `NTA-67`, `NTA-98`, `NTA-100`, `NTA-101`
+- **Feature ID**: `NTA-67`, `NTA-91`, `NTA-98`, `NTA-100`, `NTA-101`
 - **Module**: Products & Recipes (External Integrations)
 - **Target Audience**: All authenticated users searching food items and recipes by available ingredients.
 - **User Story**:
@@ -25,9 +25,9 @@
 
 3. **Configurable Local Caching (`ExternalFoodApis:EnableLocalCaching`)**:
    - Default: `true`.
-   - When `true`, newly discovered external products are persisted into the local `Products` table with deduplication by `ExternalId` so subsequent searches resolve locally.
-   - When `false`, external products are returned directly to the caller without writing to the local database.
-   - Explicit product import (`POST /api/v1/products/import`) checks `GetByExternalIdAsync` first and returns the existing local product without creating duplicates.
+   - When `true`, newly discovered external products returned by `GET /api/v1/products/search` are automatically persisted into the local `Products` table with deduplication by `ExternalId` so subsequent searches resolve locally.
+   - When `false`, `GET /api/v1/products/search` returns external products directly to the caller without writing to the local database (`id = 00000000-0000-0000-0000-000000000000`). Unpersisted search items cannot be logged directly to the food diary (`POST /api/v1/food-diary/entries` rejects `Guid.Empty`); clients must explicitly import them first via `POST /api/v1/products/import`.
+   - Explicit product import (`POST /api/v1/products/import`) checks `GetByExternalIdAsync` first and returns `200 OK` with the existing local product without creating duplicates. If no local record exists, it always persists the product into the local `Products` table (regardless of `EnableLocalCaching`) and returns `201 Created` with the generated `id`. Both responses evaluate the current user's dietary restrictions.
 
 4. **Optional Vitamins / Micronutrients**:
    - `Product` and `ProductDto` include an optional `micronutrients` object (`vitaminAMcg`, `vitaminCMg`, `vitaminDMcg`, `vitaminB12Mcg`, `calciumMg`, `ironMg`, `potassiumMg`, `sodiumMg` — all `double?` per `100 g`).
@@ -142,8 +142,8 @@ Imports/caches an external product into the local `Products` table with `Externa
   }
   ```
 - **Responses**:
-  - `200 OK`: Product already existed locally (matched by `externalId`) or returned without persistence if caching is disabled.
-  - `201 Created`: Product imported and persisted locally with generated `id`.
+  - `201 Created`: Product imported and persisted locally with generated `id` (with `Location` header for `GET /api/v1/products/{id}`).
+  - `200 OK`: Product already existed locally (matched by `externalId`).
   - `400 Bad Request`: Validation error.
 
 ---
@@ -213,3 +213,10 @@ Searches recipes matching the provided ingredients.
 - **Given** OpenFoodFacts returns a product with `allergens: ["en:milk"]` and `ingredients_analysis: ["en:non-vegan"]`, or an untagged Ukrainian product `"Молоко 2,5%"`
 - **When** searching or importing the product for a user with `LactoseFree` or `Vegan` restrictions
 - **Then** `RestrictedFor` is populated and persisted, `isRestricted` / `matchedRestrictions` reflect the user's restrictions, and `"Молоко безлактозне"` or `labels: ["en:no-lactose"]` does not trigger a false `LactoseFree` warning.
+
+### Scenario 8: Explicit product import status codes and persistence (`NTA-91`)
+- **Given** an external product with `externalId = "off:777"` does not yet exist locally (regardless of whether `EnableLocalCaching` is `true` or `false`)
+- **When** calling `POST /api/v1/products/import`
+- **Then** the product is persisted with a generated non-empty `id` and the endpoint returns `201 Created` with `Location` pointing to `GET /api/v1/products/{id}` and dietary restrictions evaluated.
+- **When** calling `POST /api/v1/products/import` again with the same `externalId = "off:777"`
+- **Then** no duplicate row is created and the endpoint returns `200 OK` with the existing local product.

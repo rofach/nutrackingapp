@@ -37,6 +37,10 @@
 
 ### 2.2 User Profile & Default Calorie Target
 - Profile stores optional anthropometry (`Age`, `Gender`, `HeightCm`, `WeightKg`, `ActivityLevel`, `Goal`) and `DietaryRestrictions`.
+- Anthropometry validation bounds are defined in `AnthropometryConstants` (`NutritionTrackingApp.Domain.Common`) and shared with `CalculateNutritionGoalDtoValidator` (`specs/02-nutrition-goals-calculation.md`) so every profile passing validation succeeds in `INutritionGoalService.CalculateGoalsAsync` and any valid calculation can be saved to the profile:
+  - `Age`: `10` to `120` (inclusive)
+  - `HeightCm`: `50` to `260` cm (inclusive)
+  - `WeightKg`: `20` to `400` kg (inclusive)
 - If anthropometry is omitted (skipped during onboarding), `DailyCalorieTarget` defaults to **`2000 kcal`** (`IsDefaultCalorieTarget = true`).
 - When full anthropometry is provided, `DailyCalorieTarget`, `ProteinGrams`, `FatGrams`, and `CarbsGrams` are calculated via `INutritionGoalService` (`IsDefaultCalorieTarget = false`).
 
@@ -90,3 +94,4 @@
 5. **Moderator-only policy**: Given a `User` JWT, when calling `GET /api/v1/auth/moderation/status`, then HTTP `403 Forbidden` is returned; given a `Moderator` JWT, HTTP `200 OK` is returned.
 6. **Dietary restrictions in product search**: Given a user with `LactoseFree` restriction, when searching for `"Greek Yogurt"`, the product is marked `isRestricted: true` with `matchedRestrictions: ["LactoseFree"]`, and excluded when `excludeRestricted=true`.
 7. **GDPR account deletion**: Given an authenticated user with diary entries, when calling `DELETE /api/v1/auth/account`, then HTTP `204 No Content` is returned and the user, profile, and diary entries are removed from the database.
+8. **Aligned anthropometry bounds (NTA-90)**: Given boundary values `HeightCm` in `[50, 260]` and `WeightKg` in `[20, 400]`, both `PUT /api/v1/profile` and `POST /api/v1/nutrition-goals/calculate` accept them consistently without `InvalidHeight` or weight-bound mismatches; values outside those ranges (`HeightCm < 50` or `> 260`, `WeightKg < 20` or `> 400`) return `400 Bad Request`.

@@ -87,6 +87,7 @@ Repository contract (`Domain/Interfaces`):
 public interface IFoodDiaryRepository
 {
     Task<FoodDiaryEntry?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<FoodDiaryEntry>> GetByDateRangeAsync(DateOnly from, DateOnly to, Guid userId, CancellationToken cancellationToken = default);
     Task<FoodDiaryEntry> AddAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default);
     Task DeleteAsync(FoodDiaryEntry entry, CancellationToken cancellationToken = default);
 }
@@ -172,6 +173,23 @@ public record FoodDiaryEntryResponseDto(
 |------|------|
 | 204 No Content | Entry deleted (`result.ToActionResult()` for non-generic `Result`) |
 | 404 Not Found  | Entry doesn't exist |
+
+### 5.3 `GET /api/v1/food-diary/entries` (`NTA-89`)
+
+Returns food diary entries strictly scoped to the authenticated user (`ICurrentUserService.UserId`), ordered by `Date`, `MealType`, `CreatedAt`, and `Id`.
+
+- **Query parameters**:
+  - `date` (`DateOnly?`) — single calendar date (`[date, date]`).
+  - `from` (`DateOnly?`) — inclusive start date of range.
+  - `to` (`DateOnly?`) — inclusive end date of range.
+  - When no query parameters are provided, defaults to today's UTC date (`[today, today]`).
+  - Rejects `from > to` (and combining `date` with `from`/`to`) via `GetFoodDiaryEntriesQueryDtoValidator` with `400 Bad Request`.
+
+| Code | When |
+|------|------|
+| 200 OK | Returns `IReadOnlyList<FoodDiaryEntryResponseDto>` for the current user |
+| 400 Bad Request | Validation failure (e.g. `from > to`) |
+| 401 Unauthorized | User is not authenticated |
 
 ---
 

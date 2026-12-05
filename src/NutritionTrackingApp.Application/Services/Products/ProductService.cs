@@ -21,7 +21,7 @@ public interface IProductService
     Task<Result<ProductDto>> GetProductByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> CreateProductAsync(CreateProductDto dto, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<ProductDto>>> SearchProductsAggregatedAsync(SearchProductsQueryDto queryDto, CancellationToken cancellationToken = default);
-    Task<Result<ProductDto>> ImportExternalProductAsync(ImportExternalProductDto dto, CancellationToken cancellationToken = default);
+    Task<Result<ImportProductResult>> ImportExternalProductAsync(ImportExternalProductDto dto, CancellationToken cancellationToken = default);
 }
 
 public class ProductService : IProductService
@@ -370,47 +370,27 @@ public class ProductService : IProductService
         return Result.Success<IReadOnlyList<ProductDto>>(FilterIfRequested(merged, queryDto.ExcludeRestricted));
     }
 
-    public async Task<Result<ProductDto>> ImportExternalProductAsync(
+    public async Task<Result<ImportProductResult>> ImportExternalProductAsync(
         ImportExternalProductDto dto,
         CancellationToken cancellationToken = default)
     {
         if (dto is null)
-            return Result.Failure<ProductDto>(Error.Validation("Body", "Request body cannot be null."));
+            return Result.Failure<ImportProductResult>(Error.Validation("Body", "Request body cannot be null."));
 
         var validationResult = await _importValidator.ValidateAsync(dto, cancellationToken);
         if (!validationResult.IsValid)
         {
             var firstError = validationResult.Errors[0];
-            return Result.Failure<ProductDto>(Error.Validation(firstError.PropertyName, firstError.ErrorMessage));
+            return Result.Failure<ImportProductResult>(Error.Validation(firstError.PropertyName, firstError.ErrorMessage));
         }
 
         var trimmedExternalId = dto.ExternalId.Trim();
         var restrictions = await GetCurrentUserRestrictionsAsync(cancellationToken);
         var existing = await _productRepository.GetByExternalIdAsync(trimmedExternalId, cancellationToken);
         if (existing is not null)
-            return Result.Success(ApplyRestrictions(MapToDto(existing), existing.RestrictedFor, restrictions));
-
-        if (!_options.EnableLocalCaching)
         {
-            var uncachedDto = new ProductDto(
-                Guid.Empty,
-                dto.Name.Trim(),
-                dto.Category,
-                dto.Calories,
-                dto.ProteinGrams,
-                dto.FatGrams,
-                dto.CarbsGrams,
-                trimmedExternalId,
-                dto.Source,
-                dto.Micronutrients,
-                RestrictedFor: dto.RestrictedFor?.Distinct().ToList() ?? [],
-                Brand: TrimAndTruncate(dto.Brand, 200),
-                IngredientsText: TrimAndTruncate(dto.IngredientsText, 4000),
-                Allergens: NormalizeTagList(dto.Allergens),
-                Traces: NormalizeTagList(dto.Traces),
-                ImageUrl: TrimAndTruncate(dto.ImageUrl, 1000));
-
-            return Result.Success(ApplyRestrictions(uncachedDto, dto.RestrictedFor, restrictions));
+            var existingDto = ApplyRestrictions(MapToDto(existing), existing.RestrictedFor, restrictions);
+            return Result.Success(new ImportProductResult(existingDto, Created: false));
         }
 
         var product = new Product
@@ -433,7 +413,8 @@ public class ProductService : IProductService
         };
 
         var created = await _productRepository.AddAsync(product, cancellationToken);
-        return Result.Success(ApplyRestrictions(MapToDto(created), created.RestrictedFor, restrictions));
+        var createdDto = ApplyRestrictions(MapToDto(created), created.RestrictedFor, restrictions);
+        return Result.Success(new ImportProductResult(createdDto, Created: true));
     }
 
     private bool IsVisibleToCurrentUser(Product product)

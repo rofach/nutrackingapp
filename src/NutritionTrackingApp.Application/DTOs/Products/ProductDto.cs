@@ -82,6 +82,8 @@ public record ImportExternalProductDto(
     string? ImageUrl = null
 );
 
+public record ImportProductResult(ProductDto Product, bool Created);
+
 public record SearchProductsQueryDto(string Query, bool ExcludeRestricted = false);
 
 public record GetPagedProductsQueryDto(

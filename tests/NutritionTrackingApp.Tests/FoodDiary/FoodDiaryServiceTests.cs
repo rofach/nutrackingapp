@@ -393,6 +393,187 @@ public class FoodDiaryServiceTests
             Times.Never);
     }
 
+    [Fact]
+    public async Task GetEntries_WithSpecificDate_QueriesSingleDateRangeScopedToCurrentUser()
+    {
+        var userId = Guid.NewGuid();
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(true);
+        currentUserMock.SetupGet(u => u.UserId).Returns(userId);
+
+        var storedEntry = new FoodDiaryEntry
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            ProductId = Guid.NewGuid(),
+            ProductName = "Chicken Breast",
+            Date = TestDate,
+            MealType = MealType.Lunch,
+            WeightGrams = 200,
+            Calories = 330.0,
+            ProteinGrams = 62.0,
+            FatGrams = 7.2,
+            CarbsGrams = 0.0
+        };
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateRangeAsync(TestDate, TestDate, userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<FoodDiaryEntry> { storedEntry });
+
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            currentUserMock.Object);
+
+        var result = await service.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto(Date: TestDate));
+
+        Assert.True(result.IsSuccess);
+        var dto = Assert.Single(result.Value);
+        Assert.Equal(storedEntry.Id, dto.Id);
+        Assert.Equal(storedEntry.ProductId, dto.ProductId);
+        Assert.Equal("Chicken Breast", dto.ProductName);
+        Assert.Equal(TestDate, dto.Date);
+        Assert.Equal(MealType.Lunch, dto.MealType);
+        Assert.Equal(330.0, dto.Calories);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateRangeAsync(TestDate, TestDate, userId, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task GetEntries_WithDateRange_QueriesInclusiveRangeScopedToCurrentUser()
+    {
+        var userId = Guid.NewGuid();
+        var from = new DateOnly(2026, 11, 20);
+        var to = new DateOnly(2026, 11, 25);
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(true);
+        currentUserMock.SetupGet(u => u.UserId).Returns(userId);
+
+        var entries = new List<FoodDiaryEntry>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                ProductId = Guid.NewGuid(),
+                ProductName = "Oatmeal",
+                Date = from,
+                MealType = MealType.Breakfast,
+                WeightGrams = 100,
+                Calories = 380.0
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                ProductId = Guid.NewGuid(),
+                ProductName = "Salmon",
+                Date = to,
+                MealType = MealType.Dinner,
+                WeightGrams = 150,
+                Calories = 312.0
+            }
+        };
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateRangeAsync(from, to, userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entries);
+
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            currentUserMock.Object);
+
+        var result = await service.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto(From: from, To: to));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Count);
+        Assert.Equal("Oatmeal", result.Value[0].ProductName);
+        Assert.Equal("Salmon", result.Value[1].ProductName);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateRangeAsync(from, to, userId, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task GetEntries_WithNoDateParameters_DefaultsToTodayUtc()
+    {
+        var userId = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(true);
+        currentUserMock.SetupGet(u => u.UserId).Returns(userId);
+
+        _diaryRepositoryMock
+            .Setup(r => r.GetByDateRangeAsync(today, today, userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<FoodDiaryEntry>());
+
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            currentUserMock.Object);
+
+        var result = await service.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto());
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateRangeAsync(today, today, userId, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task GetEntries_WhenFromIsGreaterThanTo_ReturnsValidationFailureAndNeverQueriesRepository()
+    {
+        var userId = Guid.NewGuid();
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(true);
+        currentUserMock.SetupGet(u => u.UserId).Returns(userId);
+
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            currentUserMock.Object);
+
+        var query = new GetFoodDiaryEntriesQueryDto(
+            From: new DateOnly(2026, 11, 25),
+            To: new DateOnly(2026, 11, 20));
+
+        var result = await service.GetEntriesAsync(query);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Validation, result.Error.Type);
+        Assert.Equal(nameof(GetFoodDiaryEntriesQueryDto.From), result.Error.Code);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateRangeAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task GetEntries_WhenUnauthenticated_ReturnsUnauthorizedAndNeverQueriesRepository()
+    {
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.SetupGet(u => u.IsAuthenticated).Returns(false);
+
+        var service = new FoodDiaryService(
+            _diaryRepositoryMock.Object,
+            _productRepositoryMock.Object,
+            new CreateFoodDiaryEntryDtoValidator(),
+            currentUserMock.Object);
+
+        var result = await service.GetEntriesAsync(new GetFoodDiaryEntriesQueryDto(Date: TestDate));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Unauthorized, result.Error.Type);
+        Assert.Equal("Auth.Unauthorized", result.Error.Code);
+        _diaryRepositoryMock.Verify(
+            r => r.GetByDateRangeAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     private void SetupProduct(Product product)
     {
         _productRepositoryMock

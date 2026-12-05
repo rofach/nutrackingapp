@@ -288,6 +288,8 @@ public class NutritionGoalServiceTests
     }
 
     [Theory]
+    [InlineData(19.9)]
+    [InlineData(10.0)]
     [InlineData(0.0)]
     [InlineData(-5.0)]
     [InlineData(-0.1)]
@@ -310,7 +312,7 @@ public class NutritionGoalServiceTests
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorType.Validation, result.Error.Type);
         Assert.Equal("InvalidWeight", result.Error.Code);
-        Assert.Equal("Weight must be greater than 0.", result.Error.Message);
+        Assert.Equal("Weight must be at least 20 kg.", result.Error.Message);
     }
 
     [Theory]

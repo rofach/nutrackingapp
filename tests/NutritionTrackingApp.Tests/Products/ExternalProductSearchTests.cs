@@ -194,8 +194,38 @@ public class ExternalProductSearchTests
         var result = await sut.ImportExternalProductAsync(dto);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(existing.Id, result.Value.Id);
+        Assert.False(result.Value.Created);
+        Assert.Equal(existing.Id, result.Value.Product.Id);
         _repositoryMock.Verify(r => r.AddAsync(It.IsAny<Product>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ImportExternalProduct_WhenNewProductAndLocalCachingDisabled_PersistsAndReturnsCreatedTrue()
+    {
+        _repositoryMock
+            .Setup(r => r.GetByExternalIdAsync("openfoodfacts:482777", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Product?)null);
+
+        var sut = CreateService(enableLocalCaching: false);
+        var dto = new ImportExternalProductDto(
+            "openfoodfacts:482777",
+            ProductSource.OpenFoodFacts,
+            "Greek Yogurt",
+            "Dairy",
+            59,
+            10,
+            0.4,
+            3.6);
+
+        var result = await sut.ImportExternalProductAsync(dto);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Created);
+        Assert.NotEqual(Guid.Empty, result.Value.Product.Id);
+        Assert.Equal("openfoodfacts:482777", result.Value.Product.ExternalId);
+        _repositoryMock.Verify(
+            r => r.AddAsync(It.Is<Product>(p => p.ExternalId == "openfoodfacts:482777"), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -304,9 +334,10 @@ public class ExternalProductSearchTests
         var result = await sut.ImportExternalProductAsync(dto);
 
         Assert.True(result.IsSuccess);
-        Assert.True(result.Value.IsRestricted);
-        Assert.Equal([DietaryRestriction.LactoseFree], result.Value.MatchedRestrictions);
-        Assert.Equal([DietaryRestriction.LactoseFree], result.Value.RestrictedFor);
+        Assert.True(result.Value.Created);
+        Assert.True(result.Value.Product.IsRestricted);
+        Assert.Equal([DietaryRestriction.LactoseFree], result.Value.Product.MatchedRestrictions);
+        Assert.Equal([DietaryRestriction.LactoseFree], result.Value.Product.RestrictedFor);
         _repositoryMock.Verify(
             r => r.AddAsync(
                 It.Is<Product>(p => p.RestrictedFor.Contains(DietaryRestriction.LactoseFree)),

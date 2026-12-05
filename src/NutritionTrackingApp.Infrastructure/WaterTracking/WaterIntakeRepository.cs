@@ -39,6 +39,21 @@ public class WaterIntakeRepository : IWaterIntakeRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<WaterIntakeEntry>> GetByDateRangeAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.WaterIntakeEntries
+            .AsNoTracking()
+            .Where(e => e.UserId == userId && e.Date >= from && e.Date <= to)
+            .OrderBy(e => e.Date)
+            .ThenBy(e => e.ConsumedAt)
+            .ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<WaterIntakeEntry> AddAsync(WaterIntakeEntry entry, CancellationToken cancellationToken = default)
     {
         await _context.WaterIntakeEntries.AddAsync(entry, cancellationToken);
