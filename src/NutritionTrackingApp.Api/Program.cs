@@ -53,7 +53,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthPolicies.ModeratorOnly, policy =>
-        policy.RequireRole(nameof(UserRole.Moderator)));
+        policy.RequireRole(nameof(UserRole.Moderator)))
+    .AddPolicy(AuthPolicies.AdminOnly, policy =>
+        policy.RequireRole(nameof(UserRole.Admin)));
 
 // Add Controllers with String Enum converter for cleaner Angular SPA integration
 builder.Services.AddControllers()

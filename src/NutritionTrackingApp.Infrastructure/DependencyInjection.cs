@@ -1,12 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NutritionTrackingApp.Application.AiRecommendations;
 using NutritionTrackingApp.Application.Auth;
 using NutritionTrackingApp.Application.Options;
 using NutritionTrackingApp.Application.Products;
+using NutritionTrackingApp.Domain.Admin;
 using NutritionTrackingApp.Domain.Analytics;
 using NutritionTrackingApp.Domain.Interfaces;
 using NutritionTrackingApp.Domain.WaterTracking;
+using NutritionTrackingApp.Infrastructure.Admin;
+using NutritionTrackingApp.Infrastructure.Ai;
 using NutritionTrackingApp.Infrastructure.Analytics;
 using NutritionTrackingApp.Infrastructure.Auth;
 using NutritionTrackingApp.Infrastructure.Data;
@@ -51,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IFoodDiaryRepository, FoodDiaryRepository>();
         services.AddScoped<IWaterIntakeRepository, WaterIntakeRepository>();
         services.AddScoped<IWeightRepository, WeightRepository>();
+        services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<ICalorieAlertNotifier, LoggingCalorieAlertNotifier>();
 
         var externalOptions = new ExternalFoodApiOptions();
@@ -78,6 +83,18 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IFoodExternalAdapter, CompositeFoodExternalAdapter>();
+
+        var aiOptions = new AiOptions();
+        configuration.GetSection(AiOptions.SectionName).Bind(aiOptions);
+        aiOptions.TimeoutSeconds = Math.Clamp(aiOptions.TimeoutSeconds, 5, 120);
+        services.AddSingleton(aiOptions);
+
+        services.AddHttpClient<AzureOpenAiClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(aiOptions.TimeoutSeconds);
+        });
+        services.AddSingleton<MockAiClient>();
+        services.AddScoped<IAiClient, RoutingAiClient>();
 
         return services;
     }

@@ -69,13 +69,24 @@ export class App {
     return user.displayName?.trim() ? user.email : user.role;
   });
 
-  protected readonly navItems: readonly NavItem[] = [
+  private readonly baseNavItems: readonly NavItem[] = [
     { label: 'Каталог продуктів', shortLabel: 'Каталог', icon: 'restaurant_menu', route: '/products' },
     { label: 'Щоденник харчування', shortLabel: 'Щоденник', icon: 'menu_book', route: '/diary' },
     { label: 'Калькулятор', shortLabel: 'Калькулятор', icon: 'calculate', route: '/calculator' },
     { label: 'Вода', shortLabel: 'Вода', icon: 'water_drop', route: '/water' },
+    { label: 'Аналітика', shortLabel: 'Аналітика', icon: 'monitoring', route: '/analytics' },
+    { label: 'ШІ-асистент', shortLabel: 'ШІ-чат', icon: 'smart_toy', route: '/assistant' },
     { label: 'Профіль', shortLabel: 'Профіль', icon: 'person', route: '/profile' },
   ];
+
+  protected readonly navItems = computed<readonly NavItem[]>(() =>
+    this.authService.isAdmin()
+      ? [
+          ...this.baseNavItems,
+          { label: 'Адмінка', shortLabel: 'Адмін', icon: 'admin_panel_settings', route: '/admin' },
+        ]
+      : this.baseNavItems,
+  );
 
   protected onLogout(): void {
     this.notificationService.clear();

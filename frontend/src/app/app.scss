@@ -164,7 +164,7 @@
   left: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   padding: 6px calc(4px + var(--nf-safe-right)) calc(6px + var(--nf-safe-bottom))
     calc(4px + var(--nf-safe-left));
   background-color: rgb(255 255 255 / 98%);

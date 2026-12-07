@@ -13,6 +13,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
 
 function Import-DotEnvFile {
     param([string]$Path)
@@ -104,8 +106,13 @@ $SqlAdminPassword = Get-ConfigValue -ParamValue $SqlAdminPassword -Key "SQL_ADMI
 $JwtSecretKey = Get-ConfigValue -ParamValue $JwtSecretKey -Key "Auth__Jwt__SecretKey" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
 $GoogleClientId = Get-ConfigValue -ParamValue "" -Key "Auth__Google__ClientId" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
 $GoogleClientSecret = Get-ConfigValue -ParamValue "" -Key "Auth__Google__ClientSecret" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
+$AdminEmails = Get-ConfigValue -ParamValue "" -Key "Auth__AdminEmails" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
 $ProviderMode = Get-ConfigValue -ParamValue "" -Key "ExternalFoodApis__ProviderMode" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue "OpenFoodFactsOnly"
 $SpoonacularApiKey = Get-ConfigValue -ParamValue "" -Key "ExternalFoodApis__Spoonacular__ApiKey" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
+$AiProvider = Get-ConfigValue -ParamValue "" -Key "Ai__Provider" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue "Auto"
+$AiEndpoint = Get-ConfigValue -ParamValue "" -Key "Ai__Endpoint" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
+$AiDeploymentName = Get-ConfigValue -ParamValue "" -Key "Ai__DeploymentName" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
+$AiApiKey = Get-ConfigValue -ParamValue "" -Key "Ai__ApiKey" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue ""
 
 if ($MinReplicas -lt 0) {
     $minReplicasRaw = Get-ConfigValue -ParamValue "" -Key "AZURE_MIN_REPLICAS" -AzureEnv $azureEnv -RootEnv $rootEnv -DefaultValue "0"
@@ -207,7 +214,12 @@ $deployOutputsJson = & az deployment group create `
         externalFoodApiProviderMode=$ProviderMode `
         googleClientId=$GoogleClientId `
         googleClientSecret=$GoogleClientSecret `
+        adminEmails=$AdminEmails `
         spoonacularApiKey=$SpoonacularApiKey `
+        aiProvider=$AiProvider `
+        aiEndpoint=$AiEndpoint `
+        aiDeploymentName=$AiDeploymentName `
+        aiApiKey=$AiApiKey `
     --query "properties.outputs" `
     -o json
 Assert-LastExitCode "main.bicep deployment"

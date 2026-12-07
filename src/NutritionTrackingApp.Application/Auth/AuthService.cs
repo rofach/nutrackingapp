@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Caching.Distributed;
+using NutritionTrackingApp.Application.Options;
 using NutritionTrackingApp.Application.Users;
 using NutritionTrackingApp.Domain.Common;
 using NutritionTrackingApp.Domain.Entities;
@@ -30,6 +31,7 @@ public class AuthService : IAuthService
     private readonly IValidator<LoginRequestDto> _loginValidator;
     private readonly IValidator<GoogleLoginRequestDto> _googleValidator;
     private readonly IValidator<ChangePasswordRequestDto> _changePasswordValidator;
+    private readonly AuthOptions _authOptions;
 
     public AuthService(
         IUserRepository userRepository,
@@ -41,7 +43,8 @@ public class AuthService : IAuthService
         IValidator<RegisterRequestDto> registerValidator,
         IValidator<LoginRequestDto> loginValidator,
         IValidator<GoogleLoginRequestDto> googleValidator,
-        IValidator<ChangePasswordRequestDto> changePasswordValidator)
+        IValidator<ChangePasswordRequestDto> changePasswordValidator,
+        AuthOptions? authOptions = null)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
@@ -53,6 +56,7 @@ public class AuthService : IAuthService
         _loginValidator = loginValidator;
         _googleValidator = googleValidator;
         _changePasswordValidator = changePasswordValidator;
+        _authOptions = authOptions ?? new AuthOptions();
     }
 
     public async Task<Result<AuthResponseDto>> RegisterAsync(
@@ -232,6 +236,12 @@ public class AuthService : IAuthService
 
     private async Task<AuthResponseDto> BuildAuthResponseAsync(User user, CancellationToken cancellationToken)
     {
+        if (user.Role != UserRole.Admin && _authOptions.IsAdminEmail(user.Email))
+        {
+            user.Role = UserRole.Admin;
+            user = await _userRepository.UpdateAsync(user, cancellationToken);
+        }
+
         var token = _jwtTokenService.GenerateToken(user);
         var ttl = token.ExpiresAtUtc - DateTime.UtcNow;
         if (ttl <= TimeSpan.Zero)

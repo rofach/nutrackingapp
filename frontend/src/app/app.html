@@ -112,7 +112,7 @@
         <hr class="my-4 border-0 border-t border-[var(--nf-border)]" />
 
         <nav class="flex flex-col gap-1.5">
-          @for (item of navItems; track item.route) {
+          @for (item of navItems(); track item.route) {
             <a
               [routerLink]="item.route"
               routerLinkActive="nav-btn--active"
@@ -161,7 +161,7 @@
     </main>
 
     <nav aria-label="Мобільна навігація" class="mobile-bottom-nav md:hidden">
-      @for (item of navItems; track item.route) {
+      @for (item of navItems(); track item.route) {
         <a
           [routerLink]="item.route"
           routerLinkActive="bottom-tab--active"

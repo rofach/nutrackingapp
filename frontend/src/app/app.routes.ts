@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -66,11 +66,32 @@ export const routes: Routes = [
       import('./water-tracking/water-tracker/water-tracker').then((m) => m.WaterTracker),
   },
   {
+    path: 'analytics',
+    canActivate: [authGuard],
+    title: 'NutriFlow — Аналітика',
+    loadComponent: () =>
+      import('./analytics/analytics-page/analytics-page').then((m) => m.AnalyticsPage),
+  },
+  {
+    path: 'assistant',
+    canActivate: [authGuard],
+    title: 'NutriFlow — ШІ-асистент',
+    loadComponent: () =>
+      import('./ai-assistant/ai-assistant-page/ai-assistant-page').then((m) => m.AiAssistantPage),
+  },
+  {
     path: 'profile',
     canActivate: [authGuard],
     title: 'NutriFlow — Профіль',
     loadComponent: () =>
       import('./profile/profile-page/profile-page').then((m) => m.ProfilePage),
+  },
+  {
+    path: 'admin',
+    canActivate: [authGuard, adminGuard],
+    title: 'NutriFlow — Адмінка',
+    loadComponent: () =>
+      import('./admin/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboard),
   },
   {
     path: '**',

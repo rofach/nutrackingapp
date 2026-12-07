@@ -70,8 +70,13 @@ SQL_ADMIN_PASSWORD="${SQL_ADMIN_PASSWORD:-}"
 JWT_SECRET_KEY="${JWT_SECRET_KEY:-${Auth__Jwt__SecretKey:-}}"
 GOOGLE_CLIENT_ID="${Auth__Google__ClientId:-}"
 GOOGLE_CLIENT_SECRET="${Auth__Google__ClientSecret:-}"
+ADMIN_EMAILS="${Auth__AdminEmails:-}"
 PROVIDER_MODE="${ExternalFoodApis__ProviderMode:-OpenFoodFactsOnly}"
 SPOONACULAR_API_KEY="${ExternalFoodApis__Spoonacular__ApiKey:-}"
+AI_PROVIDER="${Ai__Provider:-Auto}"
+AI_ENDPOINT="${Ai__Endpoint:-}"
+AI_DEPLOYMENT_NAME="${Ai__DeploymentName:-}"
+AI_API_KEY="${Ai__ApiKey:-}"
 
 if [[ -z "$IMAGE_TAG" ]]; then
   GIT_SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || true)"
@@ -156,7 +161,12 @@ az deployment group create \
     externalFoodApiProviderMode="$PROVIDER_MODE" \
     googleClientId="$GOOGLE_CLIENT_ID" \
     googleClientSecret="$GOOGLE_CLIENT_SECRET" \
+    adminEmails="$ADMIN_EMAILS" \
     spoonacularApiKey="$SPOONACULAR_API_KEY" \
+    aiProvider="$AI_PROVIDER" \
+    aiEndpoint="$AI_ENDPOINT" \
+    aiDeploymentName="$AI_DEPLOYMENT_NAME" \
+    aiApiKey="$AI_API_KEY" \
   --output none
 
 FRONTEND_URL="$(az deployment group show -g "$RESOURCE_GROUP" -n "app-deployment" --query "properties.outputs.frontendUrl.value" -o tsv)"

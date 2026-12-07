@@ -1,0 +1,477 @@
+<section class="mx-auto flex max-w-[1120px] flex-col gap-5">
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="m-0 text-[26px] font-bold tracking-[-0.3px] text-[var(--nf-text)]">
+        Аналітика та динаміка ваги
+      </h1>
+      <p class="m-0 mt-1 text-sm text-[var(--nf-text-secondary)]">
+        Звіти харчування, водний баланс, оцінка метаболічної безпеки та історія зважувань
+      </p>
+    </div>
+
+    <div class="inline-flex gap-1 rounded-xl border border-[var(--nf-border)] bg-gray-100 p-1" role="tablist" aria-label="Режим звіту">
+      <button
+        type="button"
+        role="tab"
+        class="mode-btn"
+        [class.mode-btn--active]="reportMode() === 'daily'"
+        [attr.aria-selected]="reportMode() === 'daily'"
+        (click)="setReportMode('daily')"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">today</mat-icon>
+        <span>Денний звіт</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="mode-btn"
+        [class.mode-btn--active]="reportMode() === 'period'"
+        [attr.aria-selected]="reportMode() === 'period'"
+        (click)="setReportMode('period')"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">date_range</mat-icon>
+        <span>Періодичний звіт</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="flex flex-col gap-2.5 rounded-2xl border border-[var(--nf-border)] bg-[var(--nf-surface)] px-4 py-3.5">
+    @if (reportMode() === 'daily') {
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="icon-btn" (click)="goToPreviousDay()" aria-label="Попередній день" title="Попередній день">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+        </button>
+
+        <input
+          type="date"
+          class="date-input"
+          [value]="selectedDate()"
+          (change)="onDailyDateChange($event)"
+          aria-label="Обрати дату звіту"
+        />
+
+        <button type="button" class="icon-btn" (click)="goToNextDay()" aria-label="Наступний день" title="Наступний день">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+        </button>
+
+        <button type="button" class="pill-btn" [disabled]="isToday()" (click)="goToToday()">
+          Сьогодні
+        </button>
+      </div>
+    } @else {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Швидкий вибір періоду">
+          <button type="button" class="pill-btn" [class.pill-btn--active]="periodPreset() === '7d'" (click)="selectPeriodPreset('7d')">
+            7 днів
+          </button>
+          <button type="button" class="pill-btn" [class.pill-btn--active]="periodPreset() === '30d'" (click)="selectPeriodPreset('30d')">
+            30 днів
+          </button>
+          <button type="button" class="pill-btn" [class.pill-btn--active]="periodPreset() === 'custom'" (click)="selectPeriodPreset('custom')">
+            Довільний інтервал
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--nf-text-secondary)]">
+            <span>Від</span>
+            <input type="date" class="date-input" [value]="periodStartDate()" (change)="onPeriodStartChange($event)" aria-label="Дата початку періоду" />
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--nf-text-secondary)]">
+            <span>До</span>
+            <input type="date" class="date-input" [value]="periodEndDate()" (change)="onPeriodEndChange($event)" aria-label="Дата завершення періоду" />
+          </label>
+        </div>
+      </div>
+
+      @if (periodValidationError(); as validationMsg) {
+        <div class="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-800" role="alert">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ validationMsg }}</span>
+        </div>
+      }
+    }
+  </div>
+
+  @if (isReportLoading() && !activeReport()) {
+    <div class="flex flex-col items-center justify-center gap-3 py-14 text-sm text-[var(--nf-text-secondary)]" aria-label="Завантаження аналітичного звіту">
+      <mat-spinner diameter="40" />
+      <p class="m-0">Завантаження звіту…</p>
+    </div>
+  } @else if (reportLoadError() && !activeReport()) {
+    <div class="flex flex-wrap items-center gap-3.5 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800" role="alert">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error_outline</mat-icon>
+      <div class="flex-1 min-w-[200px]">
+        <p class="m-0 text-[15px] font-bold">Не вдалося завантажити звіт</p>
+        <p class="m-0 mt-1 text-[13px]">{{ reportLoadError() }}</p>
+      </div>
+      <button type="button" mat-stroked-button (click)="retryReport()">Спробувати ще раз</button>
+    </div>
+  } @else if (activeReport(); as report) {
+    @if (isReportLoading()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+
+    @if (reportLoadError()) {
+      <div class="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-800" role="alert">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ reportLoadError() }}</span>
+        <button type="button" class="ml-auto cursor-pointer border-0 bg-transparent font-bold text-inherit underline" (click)="retryReport()">
+          Повторити
+        </button>
+      </div>
+    }
+
+    <!-- Metabolic Safety Banner -->
+    @if (metabolicMeta(); as meta) {
+      <article
+        class="safety-card"
+        [class.safety-card--safe]="meta.tone === 'safe'"
+        [class.safety-card--danger]="meta.tone === 'danger'"
+        [class.safety-card--warning]="meta.tone === 'warning'"
+        aria-label="Оцінка метаболічної безпеки"
+      >
+        <div class="flex items-start gap-3">
+          <span class="safety-card__icon">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ meta.icon }}</mat-icon>
+          </span>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 text-[17px] font-bold text-[var(--nf-text)]">
+                Метаболічна безпека: {{ meta.label }}
+              </h2>
+              @if (report.metabolicSafety.blockWeightLossAdvice) {
+                <span class="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">
+                  <mat-icon fontSet="material-symbols-outlined" class="!h-4 !w-4 !text-[15px]" aria-hidden="true">block</mat-icon>
+                  Поради на схуднення заблоковано
+                </span>
+              }
+            </div>
+            <p class="m-0 mt-1 text-[13px] leading-relaxed text-[var(--nf-text-secondary)]">
+              {{ meta.description }}
+            </p>
+          </div>
+        </div>
+
+        @if (report.metabolicSafety.warningMessage) {
+          <div class="flex items-start gap-2 rounded-xl border border-red-200 bg-white/85 px-3 py-2.5 text-[13px] font-medium text-red-800" role="alert">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">warning</mat-icon>
+            <span>{{ report.metabolicSafety.warningMessage }}</span>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="metric-tile">
+            <span class="metric-tile__label">Оцінена калорійність</span>
+            <strong class="metric-tile__value">
+              {{ report.metabolicSafety.evaluatedDailyCalories | number: '1.0-1' }} ккал/день
+            </strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-tile__label">Базовий метаболізм (BMR)</span>
+            <strong class="metric-tile__value">
+              @if (report.metabolicSafety.bmrCalories !== null) {
+                {{ report.metabolicSafety.bmrCalories | number: '1.0-1' }} ккал
+              } @else {
+                Не розраховано
+              }
+            </strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-tile__label">Поріг критичного дефіциту (60% BMR)</span>
+            <strong class="metric-tile__value">
+              @if (report.metabolicSafety.criticalDeficitThresholdCalories !== null) {
+                {{ report.metabolicSafety.criticalDeficitThresholdCalories | number: '1.0-1' }} ккал
+              } @else {
+                —
+              }
+            </strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-tile__label">Поріг профіциту (+15%)</span>
+            <strong class="metric-tile__value">
+              {{ report.metabolicSafety.calorieSurplusThresholdCalories | number: '1.0-1' }} ккал
+            </strong>
+          </div>
+        </div>
+      </article>
+    }
+
+    <!-- Nutrition Plan Progress -->
+    <article class="flex flex-col gap-4 rounded-2xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-5">
+      <div>
+        <h2 class="m-0 text-[17px] font-bold text-[var(--nf-text)]">Виконання плану калорій та БЖВ</h2>
+        @if (activePeriodReport(); as period) {
+          <p class="m-0 mt-1 text-[13px] text-[var(--nf-text-secondary)]">
+            Період {{ formatDisplayDate(period.startDate) }} — {{ formatDisplayDate(period.endDate) }} ·
+            Днів із записами харчування: <strong>{{ period.loggedFoodDaysCount }} / {{ period.totalDays }}</strong>
+          </p>
+        } @else {
+          <p class="m-0 mt-1 text-[13px] text-[var(--nf-text-secondary)]">
+            Дата: {{ formatDisplayDate(selectedDate()) }}
+          </p>
+        }
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="macro-tile macro-tile--calories">
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-semibold text-[var(--nf-text-secondary)]">Калорії</span>
+            <strong class="text-[var(--nf-text)]">
+              @if (report.nutrition.calorieCompletionPercent !== null) {
+                {{ report.nutrition.calorieCompletionPercent | number: '1.0-1' }}%
+              } @else { — }
+            </strong>
+          </div>
+          <p class="m-0 text-sm text-[var(--nf-text-secondary)]">
+            <strong class="text-lg text-[var(--nf-text)]">{{ report.nutrition.consumedCalories | number: '1.0-0' }}</strong>
+            / {{ report.nutrition.targetCalories | number: '1.0-0' }} ккал
+          </p>
+          <div class="progress-track">
+            <div class="progress-fill bg-[var(--nf-primary)]" [style.width.%]="clampPercent(report.nutrition.calorieCompletionPercent)"></div>
+          </div>
+          @if (activePeriodReport(); as period) {
+            <p class="m-0 text-xs text-[var(--nf-text-secondary)]">
+              Середнє/день: {{ period.averageDailyCalories | number: '1.0-1' }} ккал
+            </p>
+          }
+        </div>
+
+        <div class="macro-tile">
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-semibold text-[var(--nf-text-secondary)]">Білки</span>
+            <strong class="text-[var(--nf-text)]">
+              @if (report.nutrition.proteinCompletionPercent !== null) {
+                {{ report.nutrition.proteinCompletionPercent | number: '1.0-1' }}%
+              } @else { — }
+            </strong>
+          </div>
+          <p class="m-0 text-sm text-[var(--nf-text-secondary)]">
+            <strong class="text-lg text-[var(--nf-text)]">{{ report.nutrition.consumedProteinGrams | number: '1.0-1' }} г</strong>
+            @if (report.nutrition.targetProteinGrams !== null) {
+              / {{ report.nutrition.targetProteinGrams | number: '1.0-1' }} г
+            } @else { · ціль не задана }
+          </p>
+          <div class="progress-track">
+            <div class="progress-fill bg-indigo-500" [style.width.%]="clampPercent(report.nutrition.proteinCompletionPercent)"></div>
+          </div>
+          @if (activePeriodReport(); as period) {
+            <p class="m-0 text-xs text-[var(--nf-text-secondary)]">
+              Середнє/день: {{ period.averageDailyProteinGrams | number: '1.0-1' }} г
+            </p>
+          }
+        </div>
+
+        <div class="macro-tile">
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-semibold text-[var(--nf-text-secondary)]">Жири</span>
+            <strong class="text-[var(--nf-text)]">
+              @if (report.nutrition.fatCompletionPercent !== null) {
+                {{ report.nutrition.fatCompletionPercent | number: '1.0-1' }}%
+              } @else { — }
+            </strong>
+          </div>
+          <p class="m-0 text-sm text-[var(--nf-text-secondary)]">
+            <strong class="text-lg text-[var(--nf-text)]">{{ report.nutrition.consumedFatGrams | number: '1.0-1' }} г</strong>
+            @if (report.nutrition.targetFatGrams !== null) {
+              / {{ report.nutrition.targetFatGrams | number: '1.0-1' }} г
+            } @else { · ціль не задана }
+          </p>
+          <div class="progress-track">
+            <div class="progress-fill bg-amber-500" [style.width.%]="clampPercent(report.nutrition.fatCompletionPercent)"></div>
+          </div>
+          @if (activePeriodReport(); as period) {
+            <p class="m-0 text-xs text-[var(--nf-text-secondary)]">
+              Середнє/день: {{ period.averageDailyFatGrams | number: '1.0-1' }} г
+            </p>
+          }
+        </div>
+
+        <div class="macro-tile">
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-semibold text-[var(--nf-text-secondary)]">Вуглеводи</span>
+            <strong class="text-[var(--nf-text)]">
+              @if (report.nutrition.carbsCompletionPercent !== null) {
+                {{ report.nutrition.carbsCompletionPercent | number: '1.0-1' }}%
+              } @else { — }
+            </strong>
+          </div>
+          <p class="m-0 text-sm text-[var(--nf-text-secondary)]">
+            <strong class="text-lg text-[var(--nf-text)]">{{ report.nutrition.consumedCarbsGrams | number: '1.0-1' }} г</strong>
+            @if (report.nutrition.targetCarbsGrams !== null) {
+              / {{ report.nutrition.targetCarbsGrams | number: '1.0-1' }} г
+            } @else { · ціль не задана }
+          </p>
+          <div class="progress-track">
+            <div class="progress-fill bg-cyan-500" [style.width.%]="clampPercent(report.nutrition.carbsCompletionPercent)"></div>
+          </div>
+          @if (activePeriodReport(); as period) {
+            <p class="m-0 text-xs text-[var(--nf-text-secondary)]">
+              Середнє/день: {{ period.averageDailyCarbsGrams | number: '1.0-1' }} г
+            </p>
+          }
+        </div>
+      </div>
+    </article>
+
+    <!-- Meal Breakdown + Water Balance -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <article class="flex flex-col gap-4 rounded-2xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-5">
+        <h2 class="m-0 text-[17px] font-bold text-[var(--nf-text)]">Розподіл калорій за прийомами їжі</h2>
+
+        @if (mealTotalCalories() <= 0) {
+          <div class="flex flex-col items-center justify-center gap-2 rounded-xl bg-gray-50 px-4 py-7 text-center text-[13px] text-[var(--nf-text-secondary)]">
+            <mat-icon fontSet="material-symbols-outlined" class="!h-8 !w-8 !text-[32px] text-[var(--nf-muted)]" aria-hidden="true">restaurant</mat-icon>
+            <p class="m-0">Записів харчування за обраний період ще немає.</p>
+          </div>
+        } @else {
+          <div class="flex flex-wrap items-center gap-5">
+            <div class="relative mx-auto h-[156px] w-[156px] shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 160 160" class="h-full w-full">
+                <circle cx="80" cy="80" [attr.r]="donutRadius" fill="none" stroke="#f3f4f6" stroke-width="20" />
+                @for (seg of donutSegments(); track seg.mealType) {
+                  @if (seg.calories > 0) {
+                    <circle
+                      cx="80"
+                      cy="80"
+                      [attr.r]="donutRadius"
+                      fill="none"
+                      [attr.stroke]="seg.color"
+                      stroke-width="20"
+                      [attr.stroke-dasharray]="seg.dashArray"
+                      [attr.stroke-dashoffset]="seg.dashOffset"
+                      transform="rotate(-90 80 80)"
+                    />
+                  }
+                }
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <strong class="text-xl font-bold leading-tight text-[var(--nf-text)]">
+                  {{ mealTotalCalories() | number: '1.0-0' }}
+                </strong>
+                <span class="text-xs text-[var(--nf-text-secondary)]">ккал</span>
+              </div>
+            </div>
+
+            <ul class="m-0 flex min-w-[200px] flex-1 list-none flex-col gap-2 p-0">
+              @for (seg of donutSegments(); track seg.mealType) {
+                <li class="flex items-center gap-2.5 rounded-lg bg-gray-50 px-2.5 py-2">
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="seg.color"></span>
+                  <div class="flex min-w-0 flex-1 flex-col">
+                    <span class="text-[13px] font-semibold text-[var(--nf-text)]">{{ seg.label }}</span>
+                    <span class="text-[11px] text-[var(--nf-muted)]">{{ seg.entryCount }} зап.</span>
+                  </div>
+                  <div class="flex flex-col items-end text-xs text-[var(--nf-text-secondary)]">
+                    <strong class="text-[13px] text-[var(--nf-text)]">{{ seg.calories | number: '1.0-0' }} ккал</strong>
+                    <span>{{ seg.percentage | number: '1.0-1' }}%</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </article>
+
+      <article class="flex flex-col gap-4 rounded-2xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-5">
+        <h2 class="m-0 text-[17px] font-bold text-[var(--nf-text)]">Статистика водного балансу</h2>
+
+        <div class="flex flex-col gap-3.5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="m-0 text-[28px] font-bold text-[var(--nf-text)]">
+                {{ report.water.totalAmountMl | number: '1.0-0' }}
+                <span class="text-base font-medium text-[var(--nf-text-secondary)]">мл</span>
+              </p>
+              <p class="m-0 mt-1 text-[13px] text-[var(--nf-text-secondary)]">
+                Середнє за день:
+                <strong>{{ report.water.averageDailyAmountMl | number: '1.0-0' }} мл</strong>
+                із {{ report.water.dailyGoalMl | number: '1.0-0' }} мл
+              </p>
+            </div>
+            <span
+              class="rounded-full px-3 py-1 text-[13px] font-bold"
+              [class.bg-green-100]="report.water.goalCompletionPercent >= 100"
+              [class.text-green-800]="report.water.goalCompletionPercent >= 100"
+              [class.bg-sky-100]="report.water.goalCompletionPercent < 100"
+              [class.text-sky-800]="report.water.goalCompletionPercent < 100"
+            >
+              {{ report.water.goalCompletionPercent | number: '1.0-1' }}%
+            </span>
+          </div>
+
+          <div class="progress-track !h-3">
+            <div class="progress-fill bg-sky-500" [style.width.%]="clampPercent(report.water.goalCompletionPercent)"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="metric-tile">
+              <span class="metric-tile__label">Днів із виконаною нормою</span>
+              <strong class="metric-tile__value">{{ report.water.daysGoalMet }} / {{ report.water.totalDays }}</strong>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-tile__label">Денна ціль</span>
+              <strong class="metric-tile__value">{{ report.water.dailyGoalMl }} мл</strong>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- Optional Micronutrient Coverage -->
+    <article class="flex flex-col gap-4 rounded-2xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-5">
+      <div>
+        <h2 class="m-0 text-[17px] font-bold text-[var(--nf-text)]">
+          Покриття мікронутрієнтів (% добової норми DRI)
+        </h2>
+        @if (report.micronutrients; as micro) {
+          <p class="m-0 mt-1 text-[13px] text-[var(--nf-text-secondary)]">
+            Днів із даними про мікронутрієнти: <strong>{{ micro.daysWithMicronutrientData }}</strong>
+          </p>
+        }
+      </div>
+
+      @if (!report.micronutrients || report.micronutrients.items.length === 0) {
+        <div class="flex flex-col items-center justify-center gap-2 rounded-xl bg-gray-50 px-4 py-5 text-center text-[13px] text-[var(--nf-text-secondary)]">
+          <mat-icon fontSet="material-symbols-outlined" class="!h-8 !w-8 !text-[32px] text-[var(--nf-muted)]" aria-hidden="true">biotech</mat-icon>
+          <p class="m-0">Дані про вітаміни та мінерали відсутні для спожитих продуктів за обраний період.</p>
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          @for (item of report.micronutrients.items; track item.name) {
+            <div
+              class="flex flex-col gap-1.5 rounded-xl border p-3"
+              [class.border-red-200]="item.coveragePercent < 50"
+              [class.bg-red-50]="item.coveragePercent < 50"
+              [class.border-[var(--nf-border)]]="item.coveragePercent >= 50"
+              [class.bg-neutral-50]="item.coveragePercent >= 50"
+            >
+              <div class="flex items-center justify-between text-[13px]">
+                <span class="font-semibold text-[var(--nf-text)]">{{ getMicronutrientLabel(item.name) }}</span>
+                <strong class="text-[var(--nf-text)]">{{ item.coveragePercent | number: '1.0-1' }}%</strong>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [class.bg-red-500]="item.coveragePercent < 50"
+                  [class.bg-[var(--nf-primary)]]="item.coveragePercent >= 50"
+                  [style.width.%]="clampPercent(item.coveragePercent)"
+                ></div>
+              </div>
+              <p class="m-0 text-xs text-[var(--nf-text-secondary)]">
+                {{ item.averageDailyIntake | number: '1.0-1' }} /
+                {{ item.dailyReferenceIntake | number: '1.0-1' }} {{ item.unit }}
+              </p>
+            </div>
+          }
+        </div>
+      }
+    </article>
+  }
+
+  <app-weight-dynamics-section
+    [reportMode]="reportMode()"
+    [periodStartDate]="periodStartDate()"
+    [periodEndDate]="periodEndDate()"
+    [hasPeriodError]="periodValidationError() !== null"
+  />
+</section>

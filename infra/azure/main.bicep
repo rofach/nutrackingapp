@@ -42,9 +42,30 @@ param googleClientId string = ''
 @description('Optional Google OAuth Client Secret.')
 param googleClientSecret string = ''
 
+@description('Optional comma-separated list of admin emails automatically granted Admin role.')
+param adminEmails string = ''
+
 @secure()
 @description('Optional Spoonacular API key.')
 param spoonacularApiKey string = ''
+
+@description('AI assistant provider mode.')
+@allowed([
+  'Auto'
+  'AzureOpenAI'
+  'Mock'
+])
+param aiProvider string = 'Auto'
+
+@description('Optional Azure OpenAI resource endpoint.')
+param aiEndpoint string = ''
+
+@description('Optional Azure OpenAI deployment name.')
+param aiDeploymentName string = ''
+
+@secure()
+@description('Optional Azure OpenAI API key.')
+param aiApiKey string = ''
 
 var uniqueSuffix = take(uniqueString(resourceGroup().id), 8)
 var cleanPrefix = toLower(replace(replace(namePrefix, '-', ''), '_', ''))
@@ -169,11 +190,21 @@ var optionalSpoonacularSecret = !empty(spoonacularApiKey)
     ]
   : []
 
+var optionalAiApiKeySecret = !empty(aiApiKey)
+  ? [
+      {
+        name: 'ai-api-key'
+        value: aiApiKey
+      }
+    ]
+  : []
+
 var apiSecrets = concat(
   baseApiSecrets,
   optionalGoogleClientIdSecret,
   optionalGoogleClientSecretSecret,
-  optionalSpoonacularSecret
+  optionalSpoonacularSecret,
+  optionalAiApiKeySecret
 )
 
 var baseApiEnv = [
@@ -200,6 +231,10 @@ var baseApiEnv = [
   {
     name: 'Cors__AllowedOrigins__0'
     value: frontendExpectedOrigin
+  }
+  {
+    name: 'Ai__Provider'
+    value: aiProvider
   }
 ]
 
@@ -230,11 +265,51 @@ var optionalSpoonacularEnv = !empty(spoonacularApiKey)
     ]
   : []
 
+var optionalAiEndpointEnv = !empty(aiEndpoint)
+  ? [
+      {
+        name: 'Ai__Endpoint'
+        value: aiEndpoint
+      }
+    ]
+  : []
+
+var optionalAiDeploymentNameEnv = !empty(aiDeploymentName)
+  ? [
+      {
+        name: 'Ai__DeploymentName'
+        value: aiDeploymentName
+      }
+    ]
+  : []
+
+var optionalAiApiKeyEnv = !empty(aiApiKey)
+  ? [
+      {
+        name: 'Ai__ApiKey'
+        secretRef: 'ai-api-key'
+      }
+    ]
+  : []
+
+var optionalAdminEmailsEnv = !empty(adminEmails)
+  ? [
+      {
+        name: 'Auth__AdminEmails'
+        value: adminEmails
+      }
+    ]
+  : []
+
 var apiEnv = concat(
   baseApiEnv,
   optionalGoogleClientIdEnv,
   optionalGoogleClientSecretEnv,
-  optionalSpoonacularEnv
+  optionalSpoonacularEnv,
+  optionalAiEndpointEnv,
+  optionalAiDeploymentNameEnv,
+  optionalAiApiKeyEnv,
+  optionalAdminEmailsEnv
 )
 
 resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {

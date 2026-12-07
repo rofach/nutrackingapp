@@ -1,0 +1,262 @@
+<section class="admin-page">
+  <header class="admin-header">
+    <div>
+      <p class="admin-eyebrow">Адміністрування NutriFlow</p>
+      <h1 class="admin-title">Панель керування та моніторингу</h1>
+      @if (overview(); as stats) {
+        <p class="admin-subtitle">
+          Оновлено: {{ stats.generatedAtUtc | date: 'dd.MM.yyyy HH:mm' }}
+        </p>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="admin-refresh-btn"
+      (click)="refreshAll()"
+      [disabled]="isLoadingOverview() || isLoadingUsers()"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">refresh</mat-icon>
+      <span>Оновити</span>
+    </button>
+  </header>
+
+  @if (overview(); as stats) {
+    <div class="kpi-grid">
+      <article class="kpi-card">
+        <div class="kpi-card__head">
+          <span class="kpi-card__label">Користувачі</span>
+          <mat-icon fontSet="material-symbols-outlined" class="kpi-icon kpi-icon--emerald" aria-hidden="true">
+            group
+          </mat-icon>
+        </div>
+        <p class="kpi-card__value">{{ stats.users.total | number }}</p>
+        <p class="kpi-card__meta">
+          +{{ stats.users.newLast7Days }} за 7д · {{ stats.users.activeLast7Days }} активних ·
+          {{ stats.users.adminsCount }} адмін(ів)
+        </p>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-card__head">
+          <span class="kpi-card__label">Щоденник та трекінг</span>
+          <mat-icon fontSet="material-symbols-outlined" class="kpi-icon kpi-icon--sky" aria-hidden="true">
+            menu_book
+          </mat-icon>
+        </div>
+        <p class="kpi-card__value">{{ stats.activity.totalFoodDiaryEntries | number }}</p>
+        <p class="kpi-card__meta">
+          +{{ stats.activity.foodDiaryEntriesLast7Days }} за 7д · Вода: {{ stats.activity.totalWaterEntries }} · Вага:
+          {{ stats.activity.totalWeightEntries }}
+        </p>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-card__head">
+          <span class="kpi-card__label">Каталог продуктів</span>
+          <mat-icon fontSet="material-symbols-outlined" class="kpi-icon kpi-icon--amber" aria-hidden="true">
+            restaurant_menu
+          </mat-icon>
+        </div>
+        <p class="kpi-card__value">
+          {{ stats.activity.totalLocalProducts + stats.activity.totalExternalCachedProducts | number }}
+        </p>
+        <p class="kpi-card__meta">
+          Локальних: {{ stats.activity.totalLocalProducts }} · Імпортованих:
+          {{ stats.activity.totalExternalCachedProducts }}
+        </p>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-card__head">
+          <span class="kpi-card__label">ШІ-асистент (Azure OpenAI)</span>
+          <mat-icon fontSet="material-symbols-outlined" class="kpi-icon kpi-icon--violet" aria-hidden="true">
+            smart_toy
+          </mat-icon>
+        </div>
+        <p class="kpi-card__value">{{ stats.aiUsage.totalRequests | number }}</p>
+        <p class="kpi-card__meta">
+          Токенів: {{ stats.aiUsage.totalTokens | number }} ({{ stats.aiUsage.tokensLast7Days | number }} за 7д) ·
+          Заблоковано injection: {{ stats.aiUsage.blockedInjectionRequests }}
+        </p>
+      </article>
+    </div>
+  } @else if (isLoadingOverview()) {
+    <div class="kpi-grid">
+      <div class="kpi-card kpi-card--skeleton"></div>
+      <div class="kpi-card kpi-card--skeleton"></div>
+      <div class="kpi-card kpi-card--skeleton"></div>
+      <div class="kpi-card kpi-card--skeleton"></div>
+    </div>
+  }
+
+  <section class="users-panel">
+    <div class="users-panel__toolbar">
+      <div>
+        <h2 class="users-panel__title">Користувачі ({{ totalCount() }})</h2>
+        <p class="users-panel__hint">Пошук, перегляд активності, керування ролями та видалення акаунтів</p>
+      </div>
+
+      <div class="users-panel__filters">
+        <div class="search-field">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+          <input
+            type="search"
+            [ngModel]="searchTerm()"
+            (ngModelChange)="onSearchChange($event)"
+            placeholder="Пошук за email або ім'ям..."
+            aria-label="Пошук користувачів"
+          />
+        </div>
+
+        <select
+          class="role-filter"
+          [ngModel]="selectedRole()"
+          (ngModelChange)="onRoleFilterChange($event)"
+          aria-label="Фільтр за роллю"
+        >
+          <option value="">Усі ролі</option>
+          @for (role of availableRoles; track role) {
+            <option [value]="role">{{ role }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>Користувач</th>
+            <th>Вхід</th>
+            <th>Реєстрація</th>
+            <th>Остання активність</th>
+            <th>Активність</th>
+            <th>ШІ (запити / токени)</th>
+            <th>Роль</th>
+            <th>Дії</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (isLoadingUsers() && users().length === 0) {
+            <tr>
+              <td colspan="8" class="empty-cell">Завантаження користувачів...</td>
+            </tr>
+          } @else if (users().length === 0) {
+            <tr>
+              <td colspan="8" class="empty-cell">Користувачів не знайдено.</td>
+            </tr>
+          } @else {
+            @for (user of users(); track user.userId) {
+              <tr>
+                <td>
+                  <div class="user-cell">
+                    <span class="user-cell__name">
+                      {{ user.displayName || 'Без імені' }}
+                      @if (isSelf(user)) {
+                        <span class="self-tag">Ви</span>
+                      }
+                    </span>
+                    <span class="user-cell__email">{{ user.email }}</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="provider-pill">{{ user.authProvider }}</span>
+                </td>
+                <td class="nowrap">{{ user.createdAtUtc | date: 'dd.MM.yyyy HH:mm' }}</td>
+                <td class="nowrap">
+                  @if (user.lastActivityAtUtc) {
+                    {{ user.lastActivityAtUtc | date: 'dd.MM.yyyy HH:mm' }}
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="nowrap">
+                  <span title="Щоденник">🍽 {{ user.foodDiaryEntriesCount }}</span> ·
+                  <span title="Вода">💧 {{ user.waterEntriesCount }}</span> ·
+                  <span title="Вага">⚖️ {{ user.weightEntriesCount }}</span>
+                </td>
+                <td class="nowrap">
+                  {{ user.aiRequestsCount }} / {{ user.aiTotalTokens | number }}
+                </td>
+                <td>
+                  <select
+                    class="role-select"
+                    [ngModel]="user.role"
+                    (ngModelChange)="onRoleChange(user, $event)"
+                    [disabled]="isSelf(user) || busyUserId() === user.userId"
+                    [attr.aria-label]="'Роль для ' + user.email"
+                  >
+                    @for (role of availableRoles; track role) {
+                      <option [value]="role">{{ role }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="delete-btn"
+                    (click)="openDeleteModal(user)"
+                    [disabled]="isSelf(user) || busyUserId() === user.userId"
+                    [title]="isSelf(user) ? 'Неможливо видалити власний акаунт' : 'Видалити користувача'"
+                  >
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (totalPages() > 1) {
+      <div class="pagination-bar">
+        <span class="pagination-bar__info">
+          Сторінка {{ page() }} з {{ totalPages() }} (всього {{ totalCount() }})
+        </span>
+        <div class="pagination-bar__actions">
+          <button
+            type="button"
+            class="page-btn"
+            (click)="goToPage(page() - 1)"
+            [disabled]="page() <= 1 || isLoadingUsers()"
+          >
+            Назад
+          </button>
+          <button
+            type="button"
+            class="page-btn"
+            (click)="goToPage(page() + 1)"
+            [disabled]="page() >= totalPages() || isLoadingUsers()"
+          >
+            Далі
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  @if (userPendingDelete(); as target) {
+    <div class="modal-backdrop" (click)="closeDeleteModal()">
+      <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <h3 class="modal-card__title">Видалити користувача?</h3>
+        <p class="modal-card__body">
+          Ви дійсно хочете видалити акаунт <strong>{{ target.email }}</strong> разом з усіма його записами в
+          щоденнику, водою, вагою та історією використання ШІ? Цю дію неможливо скасувати.
+        </p>
+        <div class="modal-card__actions">
+          <button type="button" class="btn-secondary" (click)="closeDeleteModal()">Скасувати</button>
+          <button
+            type="button"
+            class="btn-danger"
+            (click)="confirmDelete()"
+            [disabled]="busyUserId() === target.userId"
+          >
+            Видалити
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</section>
