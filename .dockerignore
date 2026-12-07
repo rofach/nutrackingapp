@@ -1,0 +1,16 @@
+.git
+.github
+.vs
+.vscode
+.env
+.env.*
+infra/azure/.env.azure
+**/bin
+**/obj
+**/TestResults
+frontend/node_modules
+frontend/dist
+frontend/.angular
+*.pdf
+*.user
+*.suo
