@@ -20,11 +20,14 @@
 }
 
 .chat-panel {
-  min-height: 460px;
+  height: clamp(440px, calc(100dvh - 300px), 680px);
+  min-height: 420px;
+  overflow: hidden;
 }
 
 .chat-messages {
-  max-height: 520px;
+  min-height: 0;
+  scroll-behavior: smooth;
 }
 
 .quick-prompt-btn {

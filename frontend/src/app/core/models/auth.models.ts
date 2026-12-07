@@ -1,4 +1,4 @@
-export type UserRole = 'User' | 'Moderator';
+export type UserRole = 'User' | 'Moderator' | 'Admin';
 
 export interface RegisterRequestDto {
   email: string;

@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -55,6 +55,7 @@ const GOAL_LABELS: Record<NutritionGoal, string> = {
 export class AiAssistantPage {
   private readonly aiService = inject(AiAssistantService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly messagesContainer = viewChild<ElementRef<HTMLDivElement>>('messagesContainer');
 
   protected readonly maxMessageLength = MAX_MESSAGE_LENGTH;
   protected readonly quickPrompts = QUICK_PROMPTS;
@@ -92,6 +93,26 @@ export class AiAssistantPage {
 
   constructor() {
     this.loadContext();
+
+    effect(() => {
+      this.messages();
+      this.isSending();
+      this.sendError();
+      this.scrollToBottom();
+    });
+  }
+
+  private scrollToBottom(): void {
+    requestAnimationFrame(() => {
+      const container = this.messagesContainer()?.nativeElement;
+      if (!container) {
+        return;
+      }
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth',
+      });
+    });
   }
 
   protected loadContext(): void {

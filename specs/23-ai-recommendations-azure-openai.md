@@ -47,6 +47,8 @@ Follows Clean / Onion Architecture without CQRS or MediatR, with a strictly one-
    - User profile via `IUserProfileService.GetCurrentProfileAsync()` (goal: `WeightLoss` | `Maintenance` | `WeightGain`, daily calorie/macro targets, anthropometry, **all active `DietaryRestrictions`**).
    - Recent analytics report (`contextDays`, default `7`, range `1..30`) via `IAnalyticsService.GetPeriodReportAsync(...)` (average daily calories & macros, water balance, `MetabolicSafety`).
    - Recent weight dynamics (last 30 days) via `IWeightTrackingService.GetWeightDynamicsAsync(...)` (`latestWeightKg`, `weightChangeKg`).
+   - Recent food diary entries (up to 40 most recent entries within `contextDays`) via `IFoodDiaryRepository.GetByDateRangeAsync(...)`, embedded inside `<recent_meals>...</recent_meals>` so the AI can accurately review what the user actually ate.
+   - Read-only `search_products` tool (Azure OpenAI function calling, up to 2 rounds) backed by `IProductService` (local catalog + OpenFoodFacts fallback, with `excludeRestricted: true`) so the AI can search real NutriFlow products and quote exact per-100g values without any write capability.
 2. Dietary restrictions and allergies are **always included** in the system context when `includeUserContext` is `true`, with explicit instructions to never suggest restricted foods/allergens.
 
 ### 3.2 Metabolic Safety (`CriticalDeficit`)

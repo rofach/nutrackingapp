@@ -81,6 +81,12 @@ public class UserRepository : IUserRepository
         if (customProducts.Count > 0)
             _context.Products.RemoveRange(customProducts);
 
+        var aiUsageLogs = await _context.AiUsageLogs
+            .Where(l => l.UserId == userId)
+            .ToListAsync(cancellationToken);
+        if (aiUsageLogs.Count > 0)
+            _context.AiUsageLogs.RemoveRange(aiUsageLogs);
+
         var user = await _context.Users
             .Include(u => u.Profile)
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);

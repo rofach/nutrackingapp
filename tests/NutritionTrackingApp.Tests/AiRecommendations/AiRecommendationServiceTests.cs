@@ -2,11 +2,15 @@ using Moq;
 using NutritionTrackingApp.Application.AiRecommendations;
 using NutritionTrackingApp.Application.Analytics;
 using NutritionTrackingApp.Application.Auth;
+using NutritionTrackingApp.Application.DTOs;
 using NutritionTrackingApp.Application.Options;
+using NutritionTrackingApp.Application.Services;
 using NutritionTrackingApp.Application.Users;
 using NutritionTrackingApp.Domain.Analytics;
 using NutritionTrackingApp.Domain.Common;
+using NutritionTrackingApp.Domain.Entities;
 using NutritionTrackingApp.Domain.Enums;
+using NutritionTrackingApp.Domain.Interfaces;
 
 namespace NutritionTrackingApp.Tests.AiRecommendations;
 
@@ -220,6 +224,8 @@ public class AiRecommendationServiceTests
         Assert.NotNull(capturedRequest);
         Assert.Contains("GlutenFree", capturedRequest!.SystemPrompt);
         Assert.Contains("NutAllergy", capturedRequest.SystemPrompt);
+        Assert.Contains("READ-ONLY ASSISTANT", capturedRequest.SystemPrompt);
+        Assert.Contains("Truthfulness and anti-hallucination rules", capturedRequest.SystemPrompt);
         Assert.Contains("<user_message>", capturedRequest.Messages[^1].Content);
     }
 
@@ -237,5 +243,65 @@ public class AiRecommendationServiceTests
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorType.ServiceUnavailable, result.Error.Type);
         Assert.Equal("Ai.ServiceUnavailable", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ChatAsync_WithDiaryAndProductService_IncludesRecentMealsAndSearchTool()
+    {
+        var diaryRepoMock = new Mock<IFoodDiaryRepository>();
+        diaryRepoMock
+            .Setup(x => x.GetByDateRangeAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), _userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new FoodDiaryEntry
+                {
+                    UserId = _userId,
+                    Date = DateOnly.FromDateTime(DateTime.UtcNow),
+                    MealType = MealType.Breakfast,
+                    ProductName = "Гречка варена",
+                    WeightGrams = 200,
+                    Calories = 220,
+                    ProteinGrams = 8.4,
+                    FatGrams = 2.0,
+                    CarbsGrams = 42.0
+                }
+            ]);
+
+        var productServiceMock = new Mock<IProductService>();
+        productServiceMock
+            .Setup(x => x.GetProductsAsync("сир", true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success<IReadOnlyList<ProductDto>>([
+                new ProductDto(Guid.NewGuid(), "Сир кисломолочний 5%", "Dairy", 121, 17, 5, 1.8)
+            ]));
+
+        AiCompletionRequest? capturedRequest = null;
+        _aiClientMock
+            .Setup(x => x.GenerateChatCompletionAsync(It.IsAny<AiCompletionRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<AiCompletionRequest, CancellationToken>((req, _) => capturedRequest = req)
+            .ReturnsAsync(Result.Success(new AiCompletionResult("Ви їли гречку.", "AzureOpenAI")));
+
+        var service = new AiRecommendationService(
+            _currentUserMock.Object,
+            _profileServiceMock.Object,
+            _analyticsServiceMock.Object,
+            _weightServiceMock.Object,
+            _guard,
+            _aiClientMock.Object,
+            new AiOptions(),
+            _validator,
+            adminRepository: null,
+            foodDiaryRepository: diaryRepoMock.Object,
+            productService: productServiceMock.Object);
+
+        var result = await service.ChatAsync(new AiChatRequestDto("Що я сьогодні їв і який сир є?"));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(capturedRequest);
+        Assert.Contains("<recent_meals>", capturedRequest!.SystemPrompt);
+        Assert.Contains("Гречка варена", capturedRequest.SystemPrompt);
+        Assert.Contains("search_products", capturedRequest.SystemPrompt);
+        Assert.NotNull(capturedRequest.SearchProductsTool);
+
+        var toolJson = await capturedRequest.SearchProductsTool!("сир", false, CancellationToken.None);
+        Assert.Contains("Сир кисломолочний 5%", toolJson);
     }
 }

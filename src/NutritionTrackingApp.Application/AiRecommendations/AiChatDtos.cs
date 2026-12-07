@@ -46,8 +46,12 @@ public record AiCompletionRequest(
     IReadOnlyList<AiCompletionMessage> Messages,
     AiNutritionContextSummaryDto? Context = null,
     double Temperature = 0.4,
-    int MaxTokens = 800);
+    int MaxTokens = 800,
+    Func<string, bool, CancellationToken, Task<string>>? SearchProductsTool = null);
 
 public record AiCompletionResult(
     string Content,
-    string Provider);
+    string Provider,
+    int PromptTokens = 0,
+    int CompletionTokens = 0,
+    int TotalTokens = 0);

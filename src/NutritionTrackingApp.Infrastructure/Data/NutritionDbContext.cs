@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NutritionTrackingApp.Domain.Admin;
 using NutritionTrackingApp.Domain.Analytics;
 using NutritionTrackingApp.Domain.Entities;
 using NutritionTrackingApp.Domain.WaterTracking;
@@ -18,6 +19,7 @@ public class NutritionDbContext : DbContext
     public DbSet<WeightEntry> WeightEntries => Set<WeightEntry>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
+    public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -31,6 +31,7 @@ export class AuthService {
     return session.accessToken;
   });
   readonly isAuthenticated = computed<boolean>(() => this.token() !== null);
+  readonly isAdmin = computed<boolean>(() => this.currentUser()?.role === 'Admin');
 
   login(payload: LoginRequestDto): Observable<AuthResponseDto> {
     return this.http

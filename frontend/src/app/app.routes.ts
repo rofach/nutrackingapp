@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -85,6 +85,13 @@ export const routes: Routes = [
     title: 'NutriFlow — Профіль',
     loadComponent: () =>
       import('./profile/profile-page/profile-page').then((m) => m.ProfilePage),
+  },
+  {
+    path: 'admin',
+    canActivate: [authGuard, adminGuard],
+    title: 'NutriFlow — Адмінка',
+    loadComponent: () =>
+      import('./admin/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboard),
   },
   {
     path: '**',
