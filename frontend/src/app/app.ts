@@ -74,6 +74,8 @@ export class App {
     { label: 'Щоденник харчування', shortLabel: 'Щоденник', icon: 'menu_book', route: '/diary' },
     { label: 'Калькулятор', shortLabel: 'Калькулятор', icon: 'calculate', route: '/calculator' },
     { label: 'Вода', shortLabel: 'Вода', icon: 'water_drop', route: '/water' },
+    { label: 'Аналітика', shortLabel: 'Аналітика', icon: 'monitoring', route: '/analytics' },
+    { label: 'ШІ-асистент', shortLabel: 'ШІ-чат', icon: 'smart_toy', route: '/assistant' },
     { label: 'Профіль', shortLabel: 'Профіль', icon: 'person', route: '/profile' },
   ];
 
