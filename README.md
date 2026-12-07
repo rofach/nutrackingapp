@@ -105,3 +105,46 @@ reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:"Tes
 # 8. Run the API locally (Scalar UI: http://localhost:5048/scalar/v1)
 dotnet run --project src/NutritionTrackingApp.Api
 ```
+
+---
+
+## Azure Container Deployment (`infra/azure/`)
+
+The repository includes idempotent Bicep templates and deployment scripts to run the full stack (**Azure Container Registry Basic**, **Azure SQL Database Basic**, and **Azure Container Apps** for `api` and `frontend`) on any Azure subscription. Container images are built in the cloud via `az acr build`, so local Docker Desktop is not required.
+
+### Prerequisites
+- [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (`az`) installed
+- Authenticated session: `az login` (and optionally `az account set --subscription "<SUBSCRIPTION_NAME_OR_ID>"`)
+- Optional: copy `infra/azure/.env.azure.example` to `infra/azure/.env.azure` (git-ignored) to customize region, resource group, or secrets. If `SQL_ADMIN_PASSWORD` or `Auth__Jwt__SecretKey` are omitted, the deploy script generates strong random values automatically.
+
+### Deploy (Windows PowerShell)
+
+```powershell
+az login
+.\infra\azure\deploy.ps1
+```
+
+Optional parameters:
+```powershell
+.\infra\azure\deploy.ps1 -ResourceGroup rg-nutracking-demo -Location swedencentral -NamePrefix nutrack
+```
+
+### Deploy (Linux / macOS)
+
+```bash
+az login
+chmod +x infra/azure/deploy.sh infra/azure/teardown.sh
+./infra/azure/deploy.sh
+```
+
+### Teardown (Stop All Billing)
+
+```powershell
+# Windows PowerShell
+.\infra\azure\teardown.ps1 -ResourceGroup rg-nutracking-demo
+```
+
+```bash
+# Linux / macOS
+./infra/azure/teardown.sh --resource-group rg-nutracking-demo
+```

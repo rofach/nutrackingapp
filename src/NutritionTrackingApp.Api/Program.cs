@@ -64,17 +64,25 @@ builder.Services.AddControllers()
 
 // OpenAPI support
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
 
 // Configure CORS for Angular frontend
 const string angularCorsPolicy = "AngularCorsPolicy";
+var configuredCorsOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .ToArray();
+
+var allowedCorsOrigins = configuredCorsOrigins is { Length: > 0 }
+    ? configuredCorsOrigins
+    : ["http://localhost:4200", "https://localhost:4200"];
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(angularCorsPolicy, policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:4200",
-                "https://localhost:4200"
-            )
+        policy.WithOrigins(allowedCorsOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -101,7 +109,8 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-if (!app.Environment.IsDevelopment())
+var httpsRedirectionEnabled = app.Configuration.GetValue("HttpsRedirection:Enabled", true);
+if (!app.Environment.IsDevelopment() && httpsRedirectionEnabled)
 {
     app.UseHttpsRedirection();
 }
@@ -111,6 +120,7 @@ app.UseCors(angularCorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
