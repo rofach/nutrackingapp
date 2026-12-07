@@ -36,7 +36,7 @@
   </div>
 }
 
-@if (authService.isAuthenticated()) {
+@if (showAppShell()) {
   <div class="app-shell min-h-dvh flex flex-col md:flex-row bg-[var(--nf-surface)]">
     <header class="mobile-topbar md:hidden">
       <div class="flex items-center gap-2.5 min-w-0">

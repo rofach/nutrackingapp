@@ -1,8 +1,10 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from './core/services/auth.service';
 import { LoadingService } from './core/services/loading.service';
 import { NotificationService } from './core/services/notification.service';
@@ -33,6 +35,19 @@ export class App {
   protected readonly loadingService = inject(LoadingService);
   protected readonly notificationService = inject(NotificationService);
   private readonly profileService = inject(ProfileService);
+  private readonly router = inject(Router);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  protected readonly showAppShell = computed(
+    () => this.authService.isAuthenticated() && !this.currentUrl().startsWith('/onboarding'),
+  );
 
   protected readonly userDisplayName = computed(() => {
     const profileName = this.profileService.profile()?.displayName?.trim();

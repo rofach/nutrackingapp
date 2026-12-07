@@ -1,0 +1,442 @@
+<section
+  class="min-h-dvh w-full flex flex-col items-center justify-center bg-[var(--nf-surface)] px-4 py-8 sm:py-12"
+  aria-labelledby="onboarding-heading"
+>
+  <div class="w-full max-w-[640px] flex flex-col gap-5">
+    <div class="flex items-center justify-center gap-2.5">
+      <img
+        ngSrc="assets/logo-icon.png"
+        width="38"
+        height="38"
+        priority
+        alt="Логотип NutriFlow"
+        class="rounded-lg object-cover"
+      />
+      <span class="text-[20px] font-bold tracking-[0.3px] text-[var(--nf-text)]">NutriFlow</span>
+    </div>
+
+    <div
+      class="w-full rounded-[16px] border border-[var(--nf-card-border)] bg-[var(--nf-surface)] p-6 sm:p-8 shadow-[0_8px_24px_rgb(17_24_39/5%)]"
+    >
+      <div class="flex items-center justify-between gap-3 mb-3.5">
+        <span
+          class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#e5e7eb] text-[var(--nf-text-secondary)] text-[11px] font-bold tracking-[0.4px] uppercase"
+        >
+          ОНБОРДИНГ • КРОК {{ currentStep() }} З 2
+        </span>
+
+        <div class="flex items-center gap-1.5" aria-hidden="true">
+          <span class="step-dot step-dot--active"></span>
+          <span class="step-dot" [class.step-dot--active]="currentStep() === 2"></span>
+        </div>
+      </div>
+
+      @if (errorState(); as apiError) {
+        <div
+          class="flex items-start gap-2.5 mb-5 px-3.5 py-3 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] text-[#991b1b] text-[13px] leading-[1.4]"
+          role="alert"
+          aria-live="assertive"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <p class="m-0 font-semibold break-words">{{ apiError.message }}</p>
+            @if (apiError.code) {
+              <span class="text-[11px] opacity-80">Код помилки: {{ apiError.code }}</span>
+            }
+          </div>
+        </div>
+      }
+
+      @if (currentStep() === 1) {
+        <h1 id="onboarding-heading" class="m-0 text-[26px] font-bold text-[var(--nf-text)] leading-[1.25]">
+          Розкажіть про себе
+        </h1>
+        <p class="mt-2 mb-[22px] text-[14px] text-[var(--nf-muted)] leading-[1.5]">
+          Вкажіть ваші дані для індивідуального розрахунку добової норми
+        </p>
+
+        <form class="flex flex-col gap-5" [formGroup]="form" (ngSubmit)="onCalculateAndNext()" novalidate>
+          <div class="flex flex-col gap-2.5">
+            <span id="onboarding-gender-label" class="text-[13px] font-bold text-[var(--nf-text)]">
+              Ваша стать: <span class="text-[#dc2626]" aria-hidden="true">*</span>
+            </span>
+            <div class="grid grid-cols-2 gap-2.5" role="group" aria-labelledby="onboarding-gender-label">
+              @for (option of genderOptions; track option.value) {
+                <button
+                  type="button"
+                  class="toggle-pill"
+                  [class.toggle-pill--active]="form.controls.gender.value === option.value"
+                  [attr.aria-pressed]="form.controls.gender.value === option.value"
+                  (click)="selectGender(option.value)"
+                >
+                  @if (option.icon) {
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+                      {{ option.icon }}
+                    </mat-icon>
+                  }
+                  <span>{{ option.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <span class="text-[13px] font-bold text-[var(--nf-text)]">
+              Антропометричні показники: <span class="text-[#dc2626]" aria-hidden="true">*</span>
+            </span>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[12px] font-semibold text-[var(--nf-text-secondary)]" for="onboarding-weight">
+                  Вага (кг)
+                </label>
+                <div class="relative flex items-center">
+                  <input
+                    id="onboarding-weight"
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max="400"
+                    inputmode="decimal"
+                    formControlName="weightKg"
+                    placeholder="75"
+                    class="metric-input"
+                    [class.metric-input--invalid]="form.controls.weightKg.invalid && form.controls.weightKg.touched"
+                    [attr.aria-invalid]="form.controls.weightKg.invalid && form.controls.weightKg.touched"
+                    aria-describedby="onboarding-weight-error"
+                  />
+                  <span class="metric-unit" aria-hidden="true">кг</span>
+                </div>
+                @if (form.controls.weightKg.touched && form.controls.weightKg.errors) {
+                  <p id="onboarding-weight-error" class="m-0 text-[12px] text-[#dc2626] leading-[1.35]" role="alert">
+                    @if (form.controls.weightKg.hasError('required')) {
+                      Вкажіть вагу.
+                    } @else if (form.controls.weightKg.hasError('positive')) {
+                      Вага має бути більшою за 0 кг.
+                    } @else if (form.controls.weightKg.hasError('max')) {
+                      Вага не може перевищувати 400 кг.
+                    }
+                  </p>
+                }
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[12px] font-semibold text-[var(--nf-text-secondary)]" for="onboarding-height">
+                  Зріст (см)
+                </label>
+                <div class="relative flex items-center">
+                  <input
+                    id="onboarding-height"
+                    type="number"
+                    step="0.5"
+                    min="50"
+                    max="260"
+                    inputmode="decimal"
+                    formControlName="heightCm"
+                    placeholder="180"
+                    class="metric-input"
+                    [class.metric-input--invalid]="form.controls.heightCm.invalid && form.controls.heightCm.touched"
+                    [attr.aria-invalid]="form.controls.heightCm.invalid && form.controls.heightCm.touched"
+                    aria-describedby="onboarding-height-error"
+                  />
+                  <span class="metric-unit" aria-hidden="true">см</span>
+                </div>
+                @if (form.controls.heightCm.touched && form.controls.heightCm.errors) {
+                  <p id="onboarding-height-error" class="m-0 text-[12px] text-[#dc2626] leading-[1.35]" role="alert">
+                    @if (form.controls.heightCm.hasError('required')) {
+                      Вкажіть зріст.
+                    } @else if (form.controls.heightCm.hasError('min')) {
+                      Зріст має бути не менше 50 см.
+                    } @else if (form.controls.heightCm.hasError('max')) {
+                      Зріст не може перевищувати 260 см.
+                    }
+                  </p>
+                }
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[12px] font-semibold text-[var(--nf-text-secondary)]" for="onboarding-age">
+                  Вік (років)
+                </label>
+                <div class="relative flex items-center">
+                  <input
+                    id="onboarding-age"
+                    type="number"
+                    step="1"
+                    min="10"
+                    max="120"
+                    inputmode="numeric"
+                    formControlName="age"
+                    placeholder="24"
+                    class="metric-input"
+                    [class.metric-input--invalid]="form.controls.age.invalid && form.controls.age.touched"
+                    [attr.aria-invalid]="form.controls.age.invalid && form.controls.age.touched"
+                    aria-describedby="onboarding-age-error"
+                  />
+                  <span class="metric-unit" aria-hidden="true">років</span>
+                </div>
+                @if (form.controls.age.touched && form.controls.age.errors) {
+                  <p id="onboarding-age-error" class="m-0 text-[12px] text-[#dc2626] leading-[1.35]" role="alert">
+                    @if (form.controls.age.hasError('required')) {
+                      Вкажіть вік.
+                    } @else if (form.controls.age.hasError('integer')) {
+                      Вік має бути цілим числом.
+                    } @else if (form.controls.age.hasError('min')) {
+                      Вік має бути не менше 10 років.
+                    } @else if (form.controls.age.hasError('max')) {
+                      Вік не може перевищувати 120 років.
+                    }
+                  </p>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <span id="onboarding-activity-label" class="text-[13px] font-bold text-[var(--nf-text)]">
+              Рівень фізичної активності: <span class="text-[#dc2626]" aria-hidden="true">*</span>
+            </span>
+            <div class="grid grid-cols-1 gap-2" role="radiogroup" aria-labelledby="onboarding-activity-label">
+              @for (activity of activityOptions; track activity.value) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="activity-card"
+                  [class.activity-card--active]="form.controls.activityLevel.value === activity.value"
+                  [attr.aria-checked]="form.controls.activityLevel.value === activity.value"
+                  (click)="selectActivityLevel(activity.value)"
+                >
+                  <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="text-[14px] font-semibold text-[var(--nf-text)]">{{ activity.label }}</span>
+                    <span class="activity-card__multiplier">{{ activity.multiplier }}</span>
+                  </div>
+                  <span class="text-[12px] text-[var(--nf-text-secondary)] leading-[1.35]">
+                    {{ activity.description }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <span id="onboarding-goal-label" class="text-[13px] font-bold text-[var(--nf-text)]">
+              Ваша фітнес-мета: <span class="text-[#dc2626]" aria-hidden="true">*</span>
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="group" aria-labelledby="onboarding-goal-label">
+              @for (option of goalOptions; track option.value) {
+                <button
+                  type="button"
+                  class="toggle-pill"
+                  [class.toggle-pill--active]="form.controls.goal.value === option.value"
+                  [attr.aria-pressed]="form.controls.goal.value === option.value"
+                  (click)="selectGoal(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <hr class="my-0.5 border-0 border-t border-[var(--nf-border)]" />
+
+          <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <button
+              type="button"
+              class="action-btn action-btn--muted"
+              [disabled]="isCalculating()"
+              (click)="onSkipOnboarding()"
+            >
+              Пропустити налаштування
+            </button>
+
+            <button
+              type="submit"
+              class="action-btn action-btn--primary sm:flex-1"
+              [disabled]="isCalculating()"
+            >
+              @if (isCalculating()) {
+                <mat-spinner diameter="18" aria-hidden="true" />
+                <span>Розрахунок...</span>
+              } @else {
+                <span>Розрахувати і далі</span>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_forward</mat-icon>
+              }
+            </button>
+          </div>
+        </form>
+      } @else {
+        <h1 id="onboarding-heading" class="m-0 text-[26px] font-bold text-[var(--nf-text)] leading-[1.25]">
+          Ваша норма та дієтичні обмеження
+        </h1>
+        <p class="mt-2 mb-5 text-[14px] text-[var(--nf-muted)] leading-[1.5]">
+          Перегляньте розраховану добову норму та оберіть обмеження або алергени, якщо вони є.
+        </p>
+
+        @if (result(); as calc) {
+          <div class="preview-card flex flex-col gap-3.5 p-4 sm:p-5 rounded-[14px] border border-[var(--nf-border)] mb-6">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span
+                class="px-2.5 py-1 rounded-full bg-[#ecfdf5] text-[#047857] text-[11px] font-bold tracking-[0.3px] uppercase"
+              >
+                ПЕРСОНАЛЬНИЙ ПЛАН • {{ selectedGoalLabel() }}
+              </span>
+              <span class="text-[12px] text-[var(--nf-muted)] font-medium">
+                BMR: {{ calc.bmr | number: '1.0-1' }} • TDEE: {{ calc.tdee | number: '1.0-1' }} ккал
+              </span>
+            </div>
+
+            <div class="target-calories-box flex flex-col gap-1 p-4 rounded-[12px] text-white">
+              <span class="text-[12px] font-semibold opacity-95">Цільова калорійність</span>
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <strong class="text-[32px] font-extrabold leading-[1.1]">
+                  {{ calc.targetCalories | number: '1.0-1' }}
+                </strong>
+                <span class="text-[14px] font-semibold opacity-95">ккал / день</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              @for (macro of macroCards(); track macro.key) {
+                <div class="flex flex-col gap-1.5 px-3 py-2.5 rounded-[10px] border border-[var(--nf-border)] bg-[var(--nf-surface)]">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[12px] font-semibold text-[var(--nf-text-secondary)]">
+                      {{ macro.label }}
+                    </span>
+                    <span class="text-[11px] font-bold text-[var(--nf-m3-primary)]">
+                      {{ macro.percent }}%
+                    </span>
+                  </div>
+                  <strong class="text-[16px] font-bold text-[var(--nf-text)]">
+                    {{ macro.grams | number: '1.0-1' }} г
+                  </strong>
+                  <div class="h-1.5 w-full rounded-full bg-[var(--nf-m3-track)] overflow-hidden" aria-hidden="true">
+                    <div
+                      class="h-full rounded-full transition-[width] duration-200 ease-out"
+                      [class.bg-[var(--nf-primary)]]="macro.key === 'protein'"
+                      [class.bg-[#f59e0b]]="macro.key === 'fat'"
+                      [class.bg-[var(--nf-m3-primary)]]="macro.key === 'carbs'"
+                      [style.width.%]="macro.barWidth"
+                    ></div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="m-0 text-[15px] font-bold text-[var(--nf-text)]">
+              Дієтичні обмеження та алергени
+            </h2>
+            <span class="count-pill" aria-live="polite">
+              Обрано: {{ selectedRestrictionsCount() }} з {{ restrictionOptions.length }}
+            </span>
+          </div>
+
+          <div>
+            <h3 class="m-0 mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)]">
+              Тип харчування та непереносимість
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Тип харчування та непереносимість">
+              @for (option of dietOptions; track option.value) {
+                <button
+                  type="button"
+                  class="restriction-tile"
+                  [class.restriction-tile--active]="isRestrictionSelected(option.value)"
+                  [attr.aria-pressed]="isRestrictionSelected(option.value)"
+                  [disabled]="isSaving()"
+                  (click)="toggleRestriction(option.value)"
+                >
+                  <span class="restriction-tile__icon" aria-hidden="true">
+                    <mat-icon fontSet="material-symbols-outlined">{{ option.icon }}</mat-icon>
+                  </span>
+                  <span class="restriction-tile__body">
+                    <span class="restriction-tile__title">{{ option.label }}</span>
+                    <span class="restriction-tile__desc">{{ option.description }}</span>
+                  </span>
+                  <span class="restriction-tile__check" aria-hidden="true">
+                    <mat-icon fontSet="material-symbols-outlined">
+                      {{ isRestrictionSelected(option.value) ? 'check_circle' : 'radio_button_unchecked' }}
+                    </mat-icon>
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div>
+            <h3 class="m-0 mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--nf-muted)]">
+              Харчові алергени
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Харчові алергени">
+              @for (option of allergyOptions; track option.value) {
+                <button
+                  type="button"
+                  class="restriction-tile"
+                  [class.restriction-tile--active]="isRestrictionSelected(option.value)"
+                  [attr.aria-pressed]="isRestrictionSelected(option.value)"
+                  [disabled]="isSaving()"
+                  (click)="toggleRestriction(option.value)"
+                >
+                  <span class="restriction-tile__icon" aria-hidden="true">
+                    <mat-icon fontSet="material-symbols-outlined">{{ option.icon }}</mat-icon>
+                  </span>
+                  <span class="restriction-tile__body">
+                    <span class="restriction-tile__title">{{ option.label }}</span>
+                    <span class="restriction-tile__desc">{{ option.description }}</span>
+                  </span>
+                  <span class="restriction-tile__check" aria-hidden="true">
+                    <mat-icon fontSet="material-symbols-outlined">
+                      {{ isRestrictionSelected(option.value) ? 'check_circle' : 'radio_button_unchecked' }}
+                    </mat-icon>
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-5 border-0 border-t border-[var(--nf-border)]" />
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="action-btn action-btn--outline"
+              [disabled]="isSaving()"
+              (click)="onBack()"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+              <span>Назад</span>
+            </button>
+
+            <button
+              type="button"
+              class="action-btn action-btn--muted"
+              [disabled]="isSaving()"
+              (click)="onSkipRestrictions()"
+            >
+              Пропустити обмеження
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="action-btn action-btn--primary"
+            [disabled]="isSaving()"
+            (click)="onSaveAndFinish()"
+          >
+            @if (isSaving()) {
+              <mat-spinner diameter="18" aria-hidden="true" />
+              <span>Збереження...</span>
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check_circle</mat-icon>
+              <span>Зберегти та перейти</span>
+            }
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</section>
